@@ -1,0 +1,24 @@
+// Replace REPLACE_WITH_ADMIN_UID with VITE_FIREBASE_ADMIN_UID,
+// or run npm run firebase:rules to generate storage.rules automatically.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'REPLACE_WITH_ADMIN_UID';
+    }
+    match /students/{uid}/activities/{activityId}/drawing.png {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      // Uploads and replacements must use the signed-in student's own path.
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.contentType == 'image/png'
+        && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Files outside the activity drawing path cannot be accessed by clients.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

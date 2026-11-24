@@ -1,0 +1,85 @@
+// Generated from the selected Vite environment. Regenerate when the admin UID changes.
+// Replace REPLACE_WITH_ADMIN_UID with VITE_FIREBASE_ADMIN_UID,
+// or run npm run firebase:rules to generate firestore.rules automatically.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "lvABfDu1Xzb0qjPOQV9bxG7tyWA2";
+    }
+    function ownsStoredRecord() {
+      return request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    function ownsNewRecord() {
+      return request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+    match /studentActivities/{activityId} {
+      allow read: if isAdmin() || ownsStoredRecord();
+      allow create: if ownsNewRecord();
+      // Both the stored and replacement document must belong to this user.
+      allow update: if ownsStoredRecord() && ownsNewRecord();
+      allow delete: if isAdmin();
+    }
+    match /wageEntries/{entryId} {
+      allow read: if isAdmin() || ownsStoredRecord();
+      allow create: if ownsNewRecord();
+      allow update: if ownsStoredRecord() && ownsNewRecord();
+      allow delete: if isAdmin();
+    }
+
+    function validRole(role) {
+      return role is map && role.keys().hasAll(['name', 'field'])
+        && role.keys().hasOnly(['name', 'field'])
+        && role.name is string && role.name.size() > 0 && role.name.size() <= 40
+        && role.field in ['universal', 'measure', 'inflation', 'budget', 'words'];
+    }
+    function validRoleProfile(uid, profile) {
+      return profile is map
+        && profile.keys().hasAll(['uid', 'displayName', 'roles', 'character', 'guide', 'connectionMemo', 'updatedAt'])
+        && profile.keys().hasOnly(['uid', 'displayName', 'roles', 'character', 'guide', 'connectionMemo', 'updatedAt'])
+        && profile.uid == uid && profile.displayName is string
+        && profile.displayName.size() > 0 && profile.displayName.size() <= 40
+        && profile.roles is list && profile.roles.size() >= 1 && profile.roles.size() <= 2
+        && validRole(profile.roles[0])
+        && (profile.roles.size() == 1 || (validRole(profile.roles[1]) && profile.roles[0] != profile.roles[1]))
+        && profile.character is map
+        && profile.character.keys().hasAll(['hair', 'expression', 'accessory', 'background'])
+        && profile.character.keys().hasOnly(['hair', 'expression', 'accessory', 'background'])
+        && profile.character.hair in ['short', 'bob', 'wavy', 'curly']
+        && profile.character.expression in ['smile', 'bright', 'calm', 'wink']
+        && profile.character.accessory in ['none', 'glasses', 'book', 'cap']
+        && profile.character.background is string && profile.character.background.matches('^#[0-9a-fA-F]{6}$')
+        && profile.guide is string && profile.guide.size() <= 3000
+        && profile.connectionMemo is string && profile.connectionMemo.size() <= 2000
+        && profile.updatedAt == request.time;
+    }
+    function validRoleBoard() {
+      let data = request.resource.data;
+      return request.auth != null
+        && data.keys().hasAll(['schemaVersion', 'profiles', 'updatedUid', 'updatedAt'])
+        && data.keys().hasOnly(['schemaVersion', 'profiles', 'updatedUid', 'updatedAt'])
+        && data.schemaVersion == 1 && data.profiles is map && data.profiles.size() <= 25
+        && data.updatedUid is string && data.updatedUid.size() > 0 && data.updatedUid.size() <= 128
+        && (request.auth.uid == data.updatedUid || isAdmin())
+        && data.updatedAt == request.time;
+    }
+    // Shared introductions contain no wage records or email addresses.
+    match /classRoleBoards/main {
+      allow read: if request.auth != null;
+      allow create: if validRoleBoard()
+        && request.resource.data.profiles.keys().hasOnly([request.resource.data.updatedUid])
+        && request.resource.data.profiles.size() == 1
+        && validRoleProfile(request.resource.data.updatedUid, request.resource.data.profiles[request.resource.data.updatedUid]);
+      allow update: if validRoleBoard()
+        && request.resource.data.profiles.diff(resource.data.profiles).affectedKeys().hasOnly([request.resource.data.updatedUid])
+        && (!(request.resource.data.updatedUid in request.resource.data.profiles)
+          || validRoleProfile(request.resource.data.updatedUid, request.resource.data.profiles[request.resource.data.updatedUid]));
+      allow delete: if false;
+    }
+
+    // Collections and subcollections outside the declared paths stay private.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

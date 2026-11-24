@@ -1,0 +1,19 @@
+{
+  "name": "vite-project",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "firebase:rules": "node scripts/generate-firebase-rules.mjs",
+    "test": "node --experimental-vm-modules --experimental-test-isolation=none --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  }
+}

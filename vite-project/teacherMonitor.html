@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fbf8f1" />
+    <meta name="description" content="인성보감 교사용 기록 확인 화면" />
+    <title>선생님 공간 | 인성보감</title>
+  </head>
+  <body>
+    <div id="teacher-app"><p class="startup-message" role="status">교사 권한을 확인하고 있어요…</p></div>
+    <noscript>교사 모니터링을 이용하려면 브라우저의 JavaScript를 켜 주세요.</noscript>
+    <!-- This template is only displayed after the signed-in administrator is verified. -->
+    <template id="teacher-dashboard">
+      <header class="topbar teacher-topbar">
+        <a class="brand" href="/index.html"><span class="brand-mark" aria-hidden="true">보</span><span>인성보감</span></a>
+        <div class="header-actions"><span class="teacher-account"></span><a class="button button-secondary" href="/index.html">홈으로 돌아가기 <span aria-hidden="true">↗</span></a></div>
+      </header>
+      <main class="teacher-main">
+        <section class="teacher-heading">
+          <div><p class="eyebrow">TEACHER MONITOR</p><h1>아이들의 하루를<br><span>함께 살펴봐요.</span></h1><p>배움과 마음이 담긴 글, 그림, 한 주의 활동을 모았습니다.</p></div>
+          <span class="teacher-heading-flower" aria-hidden="true">✿</span>
+        </section>
+        <section class="monitor-stats" aria-label="전체 기록 현황">
+          <div><span>전체 기록</span><strong id="stat-total">0</strong></div>
+          <div><span>기록한 학생</span><strong id="stat-students">0</strong></div>
+          <div><span>글과 그림 활동</span><strong id="stat-activities">0</strong></div>
+          <div><span>주급 기록</span><strong id="stat-wages">0</strong></div>
+        </section>
+        <form id="monitor-filters" class="monitor-filters" aria-label="기록 필터">
+          <label><span>시작 날짜</span><input id="filter-from" name="from" type="date"></label>
+          <label><span>마지막 날짜</span><input id="filter-to" name="to" type="date"></label>
+          <label><span>카테고리</span><select id="filter-category" name="category">
+            <option value="">전체</option><option value="character">인성보감</option><option value="diary">일기</option><option value="poem">시모음</option><option value="review">복습공책</option><option value="wage">주급기입장</option>
+          </select></label>
+          <label class="student-search"><span>학생 이름 / 이메일</span><input id="filter-student" name="student" type="search" placeholder="이름 또는 이메일 검색" autocomplete="off"></label>
+          <button type="button" class="button button-secondary" data-action="reset-filters">초기화</button>
+        </form>
+        <p class="monitor-date-note">날짜는 한국 시간을 기준으로 표시합니다. 주급 기록은 입력한 활동 날짜로 검색됩니다.</p>
+        <div id="monitor-status" class="monitor-status" role="status" aria-live="polite"></div>
+        <div id="monitor-notice" class="save-status" role="status" aria-live="polite"></div>
+        <div class="monitor-list-heading"><h2>학생들의 기록</h2><span id="result-count"></span></div>
+        <div id="monitor-records" class="monitor-records" aria-live="polite"></div>
+        <div class="monitor-more"><button type="button" class="button button-secondary" data-action="load-more" hidden>기록 더 보기 ↓</button></div>
+      </main>
+      <footer><span>인성보감 · 선생님 공간</span><span>배움과 마음을 함께 살펴봐요</span></footer>
+      <dialog id="record-dialog" class="monitor-dialog" aria-labelledby="record-dialog-title"><div id="record-detail"></div></dialog>
+      <dialog id="image-dialog" class="image-dialog" aria-label="제출 그림 크게 보기">
+        <div class="dialog-toolbar"><span>학생이 그린 그림</span><button type="button" class="tool-button" data-close="image-dialog" autofocus>닫기 ×</button></div>
+        <img id="large-drawing" alt="학생이 제출한 그림"><p class="image-error" role="status"></p>
+      </dialog>
+      <dialog id="delete-dialog" class="delete-dialog" aria-labelledby="delete-dialog-title">
+        <p class="eyebrow">DELETE RECORD</p><h2 id="delete-dialog-title">이 기록을 삭제할까요?</h2><p id="delete-description"></p>
+        <p class="small-note">이 기록과 연결된 그림을 함께 삭제합니다. 삭제 후 되돌릴 수 없습니다.</p>
+        <p id="delete-status" class="save-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions"><button type="button" class="button button-secondary" data-close="delete-dialog" autofocus>취소</button><button type="button" class="button button-danger" data-action="confirm-delete">삭제하기</button></div>
+      </dialog>
+    </template>
+    <script type="module" src="/src/admin.js"></script>
+  </body>
+</html>
