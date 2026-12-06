@@ -9,6 +9,8 @@ export default defineConfig({
         student: resolve(import.meta.dirname, 'student.html'),
         teacherMonitor: resolve(import.meta.dirname, 'teacherMonitor.html'),
         roles: resolve(import.meta.dirname, 'roles.html'),
+        mypage: resolve(import.meta.dirname, 'mypage.html'),
+        badgeBoard: resolve(import.meta.dirname, 'badgeBoard.html'),
       },
     },
   },

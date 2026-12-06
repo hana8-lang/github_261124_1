@@ -25,10 +25,10 @@ export const firebaseApp = firebaseConfigured
 export const auth = firebaseApp ? getAuth(firebaseApp) : null
 export const db = firebaseApp ? getFirestore(firebaseApp) : null
 export const storage = firebaseApp ? getStorage(firebaseApp) : null
-export const adminUid = (import.meta.env.VITE_FIREBASE_ADMIN_UID || '').trim()
+export const adminUids = [...new Set((import.meta.env.VITE_FIREBASE_ADMIN_UID || '').split(',').map(uid => uid.trim()).filter(Boolean))]
 
 export function isAdminUser(user) {
-  return Boolean(adminUid && user?.uid === adminUid)
+  return Boolean(user?.uid && adminUids.includes(user.uid))
 }
 
 export const googleProvider = firebaseConfigured

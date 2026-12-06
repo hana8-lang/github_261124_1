@@ -1,10 +1,10 @@
-// Replace REPLACE_WITH_ADMIN_UID with VITE_FIREBASE_ADMIN_UID,
+// Generated from comma-separated VITE_FIREBASE_ADMIN_UID values,
 // or run npm run firebase:rules to generate storage.rules automatically.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
-      return request.auth != null && request.auth.uid == 'REPLACE_WITH_ADMIN_UID';
+      return request.auth != null && request.auth.uid in REPLACE_WITH_ADMIN_UIDS;
     }
     match /students/{uid}/activities/{activityId}/drawing.png {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);

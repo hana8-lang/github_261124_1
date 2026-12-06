@@ -1,6 +1,7 @@
-import { collection, deleteDoc, doc, getDocFromServer, onSnapshot } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocFromServer, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { deleteObject, ref } from 'firebase/storage'
 import { auth, db, isAdminUser, storage } from './firebaseConfig.js'
+import { badgeById, defaultBadgeId, studentBadgeIds } from './badges.js'
 
 export const categoryNames = {
   character: '인성보감', diary: '일기', poem: '시모음', review: '복습공책', wage: '주급기입장',
@@ -24,10 +25,12 @@ export function normalizeRecord(collectionName, id, data) {
     collectionName,
     key: `${collectionName}/${id}`,
     category,
-    categoryLabel: categoryNames[category] || '기타 기록',
+    categoryLabel: data.mode === 'scrap' || data.type === 'existing' ? '기존 시 스크랩' : categoryNames[category] || '기타 기록',
     fields: data.fields && typeof data.fields === 'object' ? data.fields : {},
     conversation: Array.isArray(data.conversation) ? data.conversation : [],
-    dateKey: category === 'wage' && /^\d{4}-\d{2}-\d{2}$/.test(data.date || '')
+    dateKey: /^\d{4}-\d{2}-\d{2}$/.test(data.activityDate || '')
+      ? data.activityDate
+      : category === 'wage' && /^\d{4}-\d{2}-\d{2}$/.test(data.date || '')
       ? data.date
       : validDate ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(date) : '',
     createdMillis: validDate ? date.getTime() : 0,
@@ -72,6 +75,49 @@ export function watchTeacherRecords(user, onChange) {
     emit()
   }))
   return () => { active = false; unsubscribers.forEach(unsubscribe => unsubscribe()) }
+}
+
+export function watchTeacherBadges(user, onChange, onError) {
+  requireAdmin(user)
+  return onSnapshot(collection(db, 'badges'), snapshot => onChange(snapshot.docs.map(item => ({ uid: item.id, ...item.data() }))), onError)
+}
+
+export function watchTeacherStudents(user, onChange, onError) {
+  requireAdmin(user)
+  return onSnapshot(collection(db, 'users'), snapshot => onChange(snapshot.docs.map(item => ({ uid: item.id, ...item.data() }))), onError)
+}
+
+export async function setStudentBadge(user, uid, badgeId, enabled) {
+  requireAdmin(user)
+  if (!uid || uid.includes('/') || !badgeById[badgeId] || badgeId === defaultBadgeId) {
+    throw Object.assign(new Error('학생 또는 뱃지 정보를 확인해 주세요.'), { code: 'teacher/invalid-record' })
+  }
+  const badgeRef = doc(db, 'badges', uid)
+  const snapshot = await getDocFromServer(badgeRef)
+  const ids = studentBadgeIds(snapshot.exists() ? snapshot.data() : null)
+  const nextIds = enabled ? [...new Set([...ids, badgeId])] : ids.filter(id => id !== badgeId)
+  const labels = nextIds.map(id => badgeById[id].name)
+  await setDoc(badgeRef, {
+    hasBadge: true,
+    badgeIds: nextIds,
+    badgeLabel: labels.join(', '),
+    grantedBy: user.uid,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+export async function markTeacherActivityReviewed(user, record) {
+  requireAdmin(user)
+  if (record?.collectionName !== 'studentActivities' || !record.id || record.id.includes('/') || !record.needsReview) {
+    throw Object.assign(new Error('확인할 학생 기록을 찾지 못했습니다.'), { code: 'teacher/invalid-review' })
+  }
+  requireAdmin(user)
+  await updateDoc(doc(db, 'studentActivities', record.id), {
+    needsReview: false,
+    reviewReason: '',
+    reviewedBy: user.uid,
+    reviewedAt: serverTimestamp(),
+  })
 }
 
 export async function deleteTeacherRecord(user, record) {

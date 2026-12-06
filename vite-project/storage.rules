@@ -1,11 +1,11 @@
-// Generated from the selected Vite environment. Regenerate when the admin UID changes.
-// Replace REPLACE_WITH_ADMIN_UID with VITE_FIREBASE_ADMIN_UID,
+// Generated from the selected Vite environment. Regenerate when the admin UID list changes.
+// Generated from comma-separated VITE_FIREBASE_ADMIN_UID values,
 // or run npm run firebase:rules to generate storage.rules automatically.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
-      return request.auth != null && request.auth.uid == "lvABfDu1Xzb0qjPOQV9bxG7tyWA2";
+      return request.auth != null && request.auth.uid in ["lvABfDu1Xzb0qjPOQV9bxG7tyWA2"];
     }
     match /students/{uid}/activities/{activityId}/drawing.png {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);

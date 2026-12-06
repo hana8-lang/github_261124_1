@@ -1,5 +1,6 @@
 import './styles.css'
 import './roles.css'
+import './badges.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, isAdminUser } from './firebaseConfig.js'
 import { CHARACTER_OPTIONS, CLASS_CAPACITY, DEFAULT_CHARACTER, ROLE_FIELDS, characterSVG, filterRoleProfiles, roleStats, roleStudentChoices, summarizeWages } from './rolesModel.js'
@@ -116,6 +117,14 @@ function openEditor(profile = null) {
       <label class="role-writing-field"><span>5학년 후배에게 전하는 나의 1인 1역 설명서</span><small>하는 일, 나만의 요령, 후배에게 전하고 싶은 말을 적어봐요.</small><textarea name="guide" maxlength="3000" rows="6" placeholder="나는 어떤 역할을 맡고 있나요? 어떻게 하면 이 역할을 잘할 수 있을까요?">${safe(profile?.guide || '')}</textarea></label>
       <label class="role-writing-field"><span>6학년 2학기 5단원(원과 원주율)·인플레이션 연결 메모</span><small>원의 둘레를 비교하거나, 물가가 오를 때 재료비와 예산이 어떻게 달라지는지 떠올려봐요.</small><textarea name="connectionMemo" maxlength="2000" rows="4" placeholder="내 역할은 수학, 물가와 어떻게 연결될까요?">${safe(profile?.connectionMemo || '')}</textarea></label>
     </fieldset><p id="role-save-status" class="roles-notice" role="status" aria-live="polite"></p><div class="role-dialog-actions">${profile ? '<button type="button" class="role-remove" data-action="remove-profile">소개 카드 비우기</button>' : ''}<button type="submit" class="button button-primary" id="role-submit">역할 소개 저장하기</button></div></form>`
+  const removeButton = dialog.querySelector('[data-action="remove-profile"]')
+  if (removeButton) {
+    const confirmation = document.createElement('div')
+    confirmation.className = 'role-remove-confirm'
+    confirmation.hidden = true
+    confirmation.innerHTML = '<p>역할 소개 카드를 비울까요? 기존 주급 기록은 그대로 보관됩니다.</p><button type="button" class="tool-button" data-action="cancel-remove-profile">취소</button><button type="button" class="role-remove" data-action="confirm-remove-profile">카드 비우기</button>'
+    removeButton.after(confirmation)
+  }
   syncStudentChoices()
   dialog.showModal()
 }
@@ -236,7 +245,20 @@ app.addEventListener('click', async event => {
     fields.hidden = !fields.hidden; fields.disabled = fields.hidden
     button.setAttribute('aria-expanded', String(!fields.hidden)); button.textContent = fields.hidden ? '두 번째 역할 추가하기' : '두 번째 역할 빼기'
   }
-  if (action === 'remove-profile' && state.editingUid && window.confirm('이 역할 소개 카드를 비울까요? 기존 주급 기록은 그대로 보관됩니다.')) {
+  if (action === 'remove-profile' && state.editingUid) {
+    const confirmation = app.querySelector('.role-remove-confirm')
+    if (confirmation) confirmation.hidden = false
+    button.hidden = true
+    return
+  }
+  if (action === 'cancel-remove-profile') {
+    const confirmation = app.querySelector('.role-remove-confirm')
+    if (confirmation) confirmation.hidden = true
+    const removeButton = app.querySelector('[data-action="remove-profile"]')
+    if (removeButton) removeButton.hidden = false
+    return
+  }
+  if (action === 'confirm-remove-profile' && state.editingUid) {
     const session = state.session
     const uid = state.editingUid
     setSaving(true)

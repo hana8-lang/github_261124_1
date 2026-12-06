@@ -1,11 +1,11 @@
-// Generated from the selected Vite environment. Regenerate when the admin UID changes.
-// Replace REPLACE_WITH_ADMIN_UID with VITE_FIREBASE_ADMIN_UID,
+// Generated from the selected Vite environment. Regenerate when the admin UID list changes.
+// Generated from comma-separated VITE_FIREBASE_ADMIN_UID values,
 // or run npm run firebase:rules to generate firestore.rules automatically.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
-      return request.auth != null && request.auth.uid == "lvABfDu1Xzb0qjPOQV9bxG7tyWA2";
+      return request.auth != null && request.auth.uid in ["lvABfDu1Xzb0qjPOQV9bxG7tyWA2"];
     }
     function ownsStoredRecord() {
       return request.auth != null && resource.data.uid == request.auth.uid;
@@ -13,17 +13,80 @@ service cloud.firestore {
     function ownsNewRecord() {
       return request.auth != null && request.resource.data.uid == request.auth.uid;
     }
+    function validStudentProfile(studentUid) {
+      let data = request.resource.data;
+      return request.auth != null && request.auth.uid == studentUid
+        && data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt', 'studentNumber'])
+        && data.uid == studentUid
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && (data.email == null || data.email is string)
+        && (data.photoURL == null || data.photoURL is string)
+        && data.lastLoginAt == request.time
+        && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+    }
+    function validClassDirectoryProfile(studentUid) {
+      let data = request.resource.data;
+      return request.auth != null && request.auth.uid == studentUid
+        && data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'studentNumber', 'updatedAt'])
+        && data.uid == studentUid
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && data.updatedAt == request.time
+        && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+    }
+    // Keep the allowed badge IDs synchronized with BADGE_CATALOG in src/badges.js.
+    function validBadgeDocument(studentUid) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['hasBadge', 'badgeIds', 'badgeLabel', 'grantedBy', 'updatedAt'])
+        && data.keys().hasOnly(['hasBadge', 'badgeIds', 'badgeLabel', 'grantedBy', 'updatedAt'])
+        && data.hasBadge is bool && data.hasBadge
+        && data.badgeIds is list && data.badgeIds.size() >= 1 && data.badgeIds.size() <= 8
+        && data.badgeIds.hasAll(['seedling-poet'])
+        && data.badgeIds.hasOnly(['seedling-poet', 'heart-poet', 'korea-university', 'yonsei-university', 'oxford', 'stanford', 'harvard', 'jungpyeong-elementary'])
+        && data.badgeLabel is string && data.badgeLabel.size() <= 500
+        && data.grantedBy is string && data.grantedBy.size() <= 128
+        && data.updatedAt == request.time;
+    }
+    match /users/{studentUid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == studentUid);
+      allow create, update: if validStudentProfile(studentUid);
+      allow delete: if isAdmin();
+    }
+    // This directory contains only class-visible names and attendance numbers.
+    match /classDirectory/{studentUid} {
+      allow read: if request.auth != null;
+      allow create, update: if validClassDirectoryProfile(studentUid);
+      allow delete: if isAdmin();
+    }
+    function isTeacherReviewCompletion() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isAdmin() && resource.data.needsReview == true
+        && changed.hasOnly(['needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.needsReview == false
+        && request.resource.data.reviewReason == ''
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+    }
     match /studentActivities/{activityId} {
       allow read: if isAdmin() || ownsStoredRecord();
       allow create: if ownsNewRecord();
       // Both the stored and replacement document must belong to this user.
-      allow update: if ownsStoredRecord() && ownsNewRecord();
+      allow update: if (ownsStoredRecord() && ownsNewRecord()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt']))
+        || isTeacherReviewCompletion();
       allow delete: if isAdmin();
     }
     match /wageEntries/{entryId} {
       allow read: if isAdmin() || ownsStoredRecord();
       allow create: if ownsNewRecord();
       allow update: if ownsStoredRecord() && ownsNewRecord();
+      allow delete: if isAdmin();
+    }
+    match /badges/{studentUid} {
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin() && validBadgeDocument(studentUid)
+        && request.resource.data.grantedBy == request.auth.uid;
       allow delete: if isAdmin();
     }
 
