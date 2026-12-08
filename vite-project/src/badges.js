@@ -1,11 +1,11 @@
 export const BADGE_CATALOG = [
   { id: 'seedling-poet', name: '새싹 시인', desc: '인성보감과 함께 자라나는 모든 학생의 기본 뱃지예요.', accentColor: '#71866a', iconType: 'sprout', isDefault: true },
-  { id: 'heart-poet', name: '마음 시인', desc: '마음이 담긴 시를 꾸준히 나눈 학생에게 주는 뱃지예요.', accentColor: '#b78370', iconType: 'laurel', isDefault: false },
+  { id: 'heart-poet', name: '마음 시인', desc: '마음을 담은 시를 꾸준히 나눈 학생에게 주는 뱃지예요.', accentColor: '#b78370', iconType: 'laurel', isDefault: false },
   { id: 'korea-university', name: '고려대', desc: '고려대학교의 상징을 담은 응원 뱃지예요.', accentColor: '#a34a55', iconType: 'shield', isDefault: false },
   { id: 'yonsei-university', name: '연세대', desc: '연세대학교의 상징을 담은 응원 뱃지예요.', accentColor: '#6e8da8', iconType: 'laurel', isDefault: false },
   { id: 'oxford', name: '옥스퍼드', desc: '새로운 배움과 탐구를 응원하는 뱃지예요.', accentColor: '#786c91', iconType: 'cap', isDefault: false },
-  { id: 'stanford', name: '스탠퍼드', desc: '따뜻한 호기심과 도전을 응원하는 뱃지예요.', accentColor: '#ad665a', iconType: 'crown', isDefault: false },
-  { id: 'harvard', name: '하버드', desc: '꾸준한 배움과 성장을 응원하는 뱃지예요.', accentColor: '#a64f59', iconType: 'star', isDefault: false },
+  { id: 'stanford', name: '스탠퍼드', desc: '따뜻한 용기와 도전을 응원하는 뱃지예요.', accentColor: '#ad665a', iconType: 'crown', isDefault: false },
+  { id: 'harvard', name: '하버드', desc: '멋진 배움과 성장을 응원하는 뱃지예요.', accentColor: '#a64f59', iconType: 'star', isDefault: false },
   { id: 'jungpyeong-elementary', name: '중평초', desc: '우리 학교의 배움과 우정을 기념하는 뱃지예요.', accentColor: '#71866a', iconType: 'shield', isDefault: false },
 ]
 
