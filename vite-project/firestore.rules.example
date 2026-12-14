@@ -3,34 +3,68 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isDemoUser() {
+      return signedIn() && (request.auth.token.firebase.sign_in_provider == 'anonymous'
+        || request.auth.uid in REPLACE_WITH_TEST_UIDS);
+    }
+    function isClassMember() {
+      return request.auth != null && !isDemoUser();
+    }
     function isAdmin() {
-      return request.auth != null && request.auth.uid in REPLACE_WITH_ADMIN_UIDS;
+      return isClassMember() && request.auth.uid in REPLACE_WITH_ADMIN_UIDS;
+    }
+    function validClassFeatures() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['showRecentDiary', 'showBadgeBoard', 'showTestAccountLogin', 'enablePoemHelper'])
+        && data.showRecentDiary is bool
+        && data.showBadgeBoard is bool
+        && data.showTestAccountLogin is bool
+        && data.enablePoemHelper is bool;
+    }
+    function classBadgeBoardEnabled() {
+      let settings = /databases/$(database)/documents/settings/classFeatures;
+      return !exists(settings) || get(settings).data.get('showBadgeBoard', true) == true;
+    }
+    // This document contains only feature flags used on the signed-out home page.
+    match /settings/classFeatures {
+      allow get: if true;
+      allow create, update: if isAdmin() && validClassFeatures();
     }
     function ownsStoredRecord() {
-      return request.auth != null && resource.data.uid == request.auth.uid;
+      return signedIn() && resource.data.uid == request.auth.uid;
     }
     function ownsNewRecord() {
-      return request.auth != null && request.resource.data.uid == request.auth.uid;
+      return signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.get('isDemo', false) == isDemoUser();
+    }
+    function validDemoMarker(data) {
+      return data.get('isDemo', false) is bool
+        && (data.get('isDemo', false) ? data.get('testId', '') == 'sn' : !('testId' in data));
+    }
+    function preservesRecordOwner() {
+      return request.resource.data.uid == resource.data.uid
+        && request.resource.data.get('isDemo', false) == resource.data.get('isDemo', false);
+    }
+    function managesStoredRecord() {
+      return isAdmin() || ownsStoredRecord();
     }
     function validStudentProfile(studentUid) {
       let data = request.resource.data;
-      return request.auth != null && request.auth.uid == studentUid
-        && data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'lastLoginAt', 'studentNumber'])
+      return isClassMember() && request.auth.uid == studentUid
+        && data.keys().hasOnly(['uid', 'lastLoginAt', 'studentNumber'])
         && data.uid == studentUid
-        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
-        && (data.email == null || data.email is string)
-        && (data.photoURL == null || data.photoURL is string)
         && data.lastLoginAt == request.time
         && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
     }
     function validClassDirectoryProfile(studentUid) {
       let data = request.resource.data;
-      return request.auth != null && request.auth.uid == studentUid
-        && data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'studentNumber', 'updatedAt'])
+      return (isAdmin() || (isClassMember() && request.auth.uid == studentUid))
+        && data.keys().hasOnly(['uid', 'publicRoster', 'studentNumber', 'updatedAt'])
         && data.uid == studentUid
-        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && data.publicRoster == true
         && data.updatedAt == request.time
         && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
     }
@@ -40,23 +74,24 @@ service cloud.firestore {
       return data.keys().hasAll(['hasBadge', 'badgeIds', 'badgeLabel', 'grantedBy', 'updatedAt'])
         && data.keys().hasOnly(['hasBadge', 'badgeIds', 'badgeLabel', 'grantedBy', 'updatedAt'])
         && data.hasBadge is bool && data.hasBadge
-        && data.badgeIds is list && data.badgeIds.size() >= 1 && data.badgeIds.size() <= 8
+        && data.badgeIds is list && data.badgeIds.size() >= 1 && data.badgeIds.size() <= 11
         && data.badgeIds.hasAll(['seedling-poet'])
-        && data.badgeIds.hasOnly(['seedling-poet', 'heart-poet', 'korea-university', 'yonsei-university', 'oxford', 'stanford', 'harvard', 'jungpyeong-elementary'])
+        && data.badgeIds.hasOnly(['seedling-poet', 'heart-poet', 'korea-university', 'yonsei-university', 'oxford', 'stanford', 'harvard', 'seoul-national-university', 'prestigious-university', 'greeting-award', 'jungpyeong-elementary'])
         && data.badgeLabel is string && data.badgeLabel.size() <= 500
         && data.grantedBy is string && data.grantedBy.size() <= 128
         && data.updatedAt == request.time;
     }
     match /users/{studentUid} {
-      allow read: if isAdmin() || (request.auth != null && request.auth.uid == studentUid);
+      allow read: if isAdmin() || (isClassMember() && request.auth.uid == studentUid);
       allow create: if validStudentProfile(studentUid);
       allow update: if validStudentProfile(studentUid)
         && (!('studentNumber' in resource.data) || request.resource.data.studentNumber == resource.data.studentNumber);
       allow delete: if isAdmin();
     }
-    // This directory contains only class-visible names and attendance numbers.
+    // Only the sanitized roster can be queried by classmates. Legacy profiles stay private.
     match /classDirectory/{studentUid} {
-      allow read: if request.auth != null;
+      allow get: if isAdmin() || (isClassMember() && request.auth.uid == studentUid);
+      allow list: if isAdmin() || (isClassMember() && resource.data.publicRoster == true);
       allow create: if validClassDirectoryProfile(studentUid);
       allow update: if validClassDirectoryProfile(studentUid)
         && (!('studentNumber' in resource.data) || request.resource.data.studentNumber == resource.data.studentNumber);
@@ -71,23 +106,134 @@ service cloud.firestore {
         && request.resource.data.reviewedBy == request.auth.uid
         && request.resource.data.reviewedAt == request.time;
     }
-    match /studentActivities/{activityId} {
-      allow read: if isAdmin() || ownsStoredRecord();
-      allow create: if ownsNewRecord();
-      // Both the stored and replacement document must belong to this user.
-      allow update: if (ownsStoredRecord() && ownsNewRecord()
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt']))
-        || isTeacherReviewCompletion();
+    function keepsReviewOrFlagsPoemEdit() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let next = request.resource.data;
+      let previous = resource.data;
+      return !changed.hasAny(['needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt'])
+        || (previous.category == 'poem' && next.category == 'poem'
+          && !changed.hasAny(['reviewedBy', 'reviewedAt'])
+          && next.needsReview == true && next.reviewReason.size() > 0
+          && (next.title != previous.get('title', '') || next.fields.get('body', '') != previous.get('fields', {}).get('body', '')));
+    }
+    function validActivity() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['schemaVersion', 'uid', 'isDemo', 'testId', 'category', 'categoryLabel', 'mode', 'type',
+          'activityDate', 'title', 'fields', 'conversation', 'turns', 'drawing', 'clientCreatedAt', 'createdAt',
+          'needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt'])
+        && data.schemaVersion == 1 && validDemoMarker(data)
+        && data.category in ['character', 'diary', 'poem', 'review']
+        && data.categoryLabel is string && data.title is string
+        && data.fields is map && !data.fields.keys().hasAny(['displayName', 'email', 'photoURL', 'name'])
+        && data.conversation is list && data.turns is int && data.turns >= 0
+        && data.createdAt is timestamp && data.clientCreatedAt is string
+        && data.get('needsReview', false) is bool && data.get('reviewReason', '') is string
+        && data.get('reviewReason', '').size() <= 300;
+    }
+    function validWageEntry() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['schemaVersion', 'uid', 'isDemo', 'testId', 'week', 'date', 'activity',
+          'amount', 'unit', 'reflection', 'clientCreatedAt', 'createdAt'])
+        && data.schemaVersion == 1 && validDemoMarker(data)
+        && data.week is int && data.week >= 1 && data.week <= 52
+        && data.date is string && data.activity is string && data.reflection is string
+        && (data.amount is int || data.amount is float) && data.amount >= 0
+        && data.unit in ['won', 'points'] && data.createdAt is timestamp && data.clientCreatedAt is string;
+    }
+    function ownedOriginalPoem(uid, poemId) {
+      let poem = getAfter(/databases/$(database)/documents/studentActivities/$(poemId)).data;
+      return poem.uid == uid && poem.category == 'poem'
+        && poem.get('mode', '') != 'scrap' && poem.get('type', '') != 'existing';
+    }
+    function slotPoemId(slot) {
+      return slot == null ? '' : slot.poemId;
+    }
+    function validPoemRank(slot, uid, rank) {
+      return slot == null || (slot is map && slot.keys().hasOnly(['poemId', 'bestRank', 'anthologyEligible'])
+        && slot.poemId is string && slot.poemId.size() > 0 && slot.poemId.size() <= 1500
+        && !slot.poemId.matches('.*/.*') && slot.bestRank == rank && slot.anthologyEligible == (rank <= 2)
+        && ownedOriginalPoem(uid, slot.poemId));
+    }
+    function validPoemRankings(uid) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['first', 'second', 'third', 'updatedAt']) && data.updatedAt == request.time
+        && validPoemRank(data.first, uid, 1) && validPoemRank(data.second, uid, 2) && validPoemRank(data.third, uid, 3)
+        && (data.first == null || !(data.first.poemId in [slotPoemId(data.second), slotPoemId(data.third)]))
+        && (data.second == null || data.second.poemId != slotPoemId(data.third));
+    }
+    function hasRankAfter(uid, poemId) {
+      let path = /databases/$(database)/documents/poemRankings/$(uid);
+      let ranks = getAfter(path);
+      return ranks != null && poemId in [slotPoemId(ranks.data.first), slotPoemId(ranks.data.second), slotPoemId(ranks.data.third)];
+    }
+    function onlyClearsRanks() {
+      let next = request.resource.data;
+      let previous = resource.data;
+      return (next.first == null || next.first == previous.first)
+        && (next.second == null || next.second == previous.second)
+        && (next.third == null || next.third == previous.third);
+    }
+    match /poemRankings/{studentUid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == studentUid);
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == studentUid && validPoemRankings(studentUid);
+      allow update: if signedIn() && (request.auth.uid == studentUid || (isAdmin() && onlyClearsRanks()))
+        && validPoemRankings(studentUid);
+    }
+    function validClassAnthologyEntry() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['title', 'body', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'studentNumber', 'imageUrl', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 12000
+        && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61])
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2048 && data.imageUrl.matches('https://.*')))
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+    match /classAnthology/{poemId} {
+      allow get, list: if isClassMember();
+      allow create, update: if isAdmin() && validClassAnthologyEntry();
       allow delete: if isAdmin();
+    }
+    match /studentActivities/{activityId} {
+      // The transaction can detect an unused draft ID without reading another student's record.
+      allow get: if (signedIn() && resource == null) || managesStoredRecord();
+      allow list: if managesStoredRecord();
+      allow create: if ownsNewRecord() && validActivity() && request.resource.data.createdAt == request.time
+        && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt'])
+        && (request.resource.data.category == 'poem'
+          || !request.resource.data.keys().hasAny(['needsReview', 'reviewReason']));
+      allow update: if (managesStoredRecord() && (isAdmin() || ownsNewRecord()) && resource.data.get('pass', false) != true && preservesRecordOwner() && validActivity()
+          && request.resource.data.createdAt == resource.data.createdAt
+          && keepsReviewOrFlagsPoemEdit())
+        || isTeacherReviewCompletion();
+      allow delete: if isAdmin() && (resource.data.category != 'poem' || !hasRankAfter(resource.data.uid, activityId));
     }
     match /wageEntries/{entryId} {
-      allow read: if isAdmin() || ownsStoredRecord();
-      allow create: if ownsNewRecord();
-      allow update: if ownsStoredRecord() && ownsNewRecord();
+      allow read: if managesStoredRecord();
+      allow create: if ownsNewRecord() && validWageEntry() && request.resource.data.createdAt == request.time;
+      allow update: if managesStoredRecord() && (isAdmin() || ownsNewRecord()) && preservesRecordOwner() && validWageEntry();
       allow delete: if isAdmin();
     }
+    function validSharedPost() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['uid', 'isDemo', 'testId', 'body', 'createdAt', 'updatedAt'])
+        && data.uid is string && validDemoMarker(data)
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 1000
+        && !data.body.matches('(?s).*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}.*')
+        && !data.body.matches('(?s).*01[016789][ .-]?[0-9]{3,4}[ .-]?[0-9]{4}.*')
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+    match /sharedBoardPosts/{postId} {
+      allow read: if signedIn();
+      allow create: if ownsNewRecord() && validSharedPost() && request.resource.data.createdAt == request.time;
+      allow update: if managesStoredRecord() && validSharedPost()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt']);
+      allow delete: if managesStoredRecord();
+    }
     match /badges/{studentUid} {
-      allow read: if request.auth != null;
+      allow get: if isAdmin() || (isClassMember() && (request.auth.uid == studentUid || classBadgeBoardEnabled()));
+      allow list: if isAdmin() || (isClassMember() && classBadgeBoardEnabled());
       allow create, update: if isAdmin() && validBadgeDocument(studentUid)
         && request.resource.data.grantedBy == request.auth.uid;
       allow delete: if isAdmin();
@@ -101,10 +247,8 @@ service cloud.firestore {
     }
     function validRoleProfile(uid, profile) {
       return profile is map
-        && profile.keys().hasAll(['uid', 'displayName', 'roles', 'character', 'guide', 'connectionMemo', 'updatedAt'])
-        && profile.keys().hasOnly(['uid', 'displayName', 'roles', 'character', 'guide', 'connectionMemo', 'updatedAt'])
-        && profile.uid == uid && profile.displayName is string
-        && profile.displayName.size() > 0 && profile.displayName.size() <= 40
+        && profile.keys().hasOnly(['uid', 'roles', 'character', 'guide', 'connectionMemo', 'updatedAt'])
+        && profile.uid == uid
         && profile.roles is list && profile.roles.size() >= 1 && profile.roles.size() <= 2
         && validRole(profile.roles[0])
         && (profile.roles.size() == 1 || (validRole(profile.roles[1]) && profile.roles[0] != profile.roles[1]))
@@ -121,25 +265,29 @@ service cloud.firestore {
     }
     function validRoleBoard() {
       let data = request.resource.data;
-      return request.auth != null
+      return isClassMember()
         && data.keys().hasAll(['schemaVersion', 'profiles', 'updatedUid', 'updatedAt'])
         && data.keys().hasOnly(['schemaVersion', 'profiles', 'updatedUid', 'updatedAt'])
-        && data.schemaVersion == 1 && data.profiles is map && data.profiles.size() <= 25
+        && data.schemaVersion == 2 && data.profiles is map && data.profiles.size() <= 25
         && data.updatedUid is string && data.updatedUid.size() > 0 && data.updatedUid.size() <= 128
         && (request.auth.uid == data.updatedUid || isAdmin())
         && data.updatedAt == request.time;
     }
     // Shared introductions contain no wage records or email addresses.
     match /classRoleBoards/main {
-      allow read: if request.auth != null;
+      allow get: if isAdmin() || (isClassMember() && (resource == null || resource.data.schemaVersion == 2));
       allow create: if validRoleBoard()
         && request.resource.data.profiles.keys().hasOnly([request.resource.data.updatedUid])
         && request.resource.data.profiles.size() == 1
         && validRoleProfile(request.resource.data.updatedUid, request.resource.data.profiles[request.resource.data.updatedUid]);
-      allow update: if validRoleBoard()
-        && request.resource.data.profiles.diff(resource.data.profiles).affectedKeys().hasOnly([request.resource.data.updatedUid])
-        && (!(request.resource.data.updatedUid in request.resource.data.profiles)
-          || validRoleProfile(request.resource.data.updatedUid, request.resource.data.profiles[request.resource.data.updatedUid]));
+      allow update: if validRoleBoard() && (
+        (resource.data.schemaVersion == 2
+          && request.resource.data.profiles.diff(resource.data.profiles).affectedKeys().hasOnly([request.resource.data.updatedUid])
+          && (!(request.resource.data.updatedUid in request.resource.data.profiles)
+            || validRoleProfile(request.resource.data.updatedUid, request.resource.data.profiles[request.resource.data.updatedUid])))
+        || (isAdmin() && resource.data.schemaVersion == 1 && request.resource.data.updatedUid == request.auth.uid
+          && request.resource.data.profiles.keys().toSet() == resource.data.profiles.keys().toSet())
+      );
       allow delete: if false;
     }
 

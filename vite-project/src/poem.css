@@ -1,5 +1,194 @@
 @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
 .poem-scrap-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.poem-scrap-notes{margin-top:18px}.archive-note{margin:8px 0;color:#686b60;font:13px/1.8 'Gowun Batang',serif}.archive-note strong{display:inline-block;min-width:145px;color:#65775d}
 @media(max-width:700px){.poem-scrap-meta{grid-template-columns:1fr}}
-.poem-stage{max-width:970px;margin:26px auto 42px}.poem-stage-heading{text-align:center;margin:20px auto 24px;max-width:700px}.poem-stage-heading h1,.poem-choice-card h2,.poem-work-card h2{font-family:'Gowun Batang','Gowun Dodum',serif;letter-spacing:-.04em}.poem-stage-heading h1{font-size:35px;line-height:1.5;margin:5px 0 9px}.poem-stage-heading p:last-child{font:13px/1.9 'Gowun Batang','Gowun Dodum',serif;color:#77796e}.poem-stepper{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:15px 0 22px}.poem-stepper span{padding:7px 12px;border:1px solid #e7e5db;border-radius:30px;background:#fffefa;color:#99978b;font:11px 'Gowun Batang',serif}.poem-stepper .is-current{background:#edf0e5;border-color:#d7e0ce;color:#5f7657}.poem-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:780px;margin:auto}.poem-choice-card{min-height:235px;padding:27px;border:1px solid #e6e5da;border-radius:23px;background:#fffefa;box-shadow:0 10px 26px #52624c0a;display:flex;flex-direction:column}.poem-choice-card:first-child{background:linear-gradient(145deg,#fffefa,#f4f3eb)}.poem-choice-card h2{font-size:23px;margin:12px 0 7px}.poem-choice-card p{font:13px/1.8 'Gowun Batang','Gowun Dodum',serif;color:#77796e;margin:0 0 20px}.poem-choice-card .button{margin-top:auto;width:fit-content}.poem-ornament{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#edf0e5;color:#71866a;font-size:23px}.poem-ornament.warm{background:#f6ebe2;color:#ad8063}.poem-work-card{padding:25px;border:1px solid #e7e5dc;border-radius:22px;background:#fffefa;box-shadow:0 12px 30px #52624c08}.poem-work-card h2{font-size:21px;margin:4px 0 8px}.poem-work-intro{font:12px/1.8 'Gowun Batang','Gowun Dodum',serif;color:#858579;margin:0 0 18px}.poem-prompts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.poem-prompt-card{padding:17px;border:1px solid #e9e6dc;border-radius:16px;background:#faf9f3}.poem-prompt-card h3{font:700 13px 'Gowun Batang','Gowun Dodum',serif;color:#65775d;margin:0 0 9px}.poem-prompt-value{min-height:43px;font:16px/1.6 'Gowun Batang',serif;color:#4f5849}.poem-prompt-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.poem-prompt-actions .tool-button{font-size:10px}.poem-free-prompt{margin-top:14px}.poem-free-prompt label,.poem-note-field{display:block;color:#5b6255;font:600 12px 'Gowun Batang','Gowun Dodum',serif}.poem-free-prompt textarea{margin-top:7px;min-height:75px;font:13px/1.8 'Gowun Batang',serif}.poem-stage-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px}.poem-notebook-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.poem-note-field textarea{display:block;margin-top:7px;min-height:79px;font:13px/1.8 'Gowun Batang',serif}.poem-note-field.full{grid-column:1/-1}.poem-write-layout{display:grid;grid-template-columns:1fr .82fr;gap:16px;align-items:start}.poem-write-field input,.poem-write-field textarea{font:15px/1.95 'Gowun Batang',serif}.poem-write-field textarea{min-height:270px;white-space:pre-wrap}.poem-counts{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.poem-counts span{padding:7px 10px;border-radius:20px;background:#f0f2e9;color:#67785f;font:11px 'Gowun Batang',serif}.poem-preview{min-height:180px;padding:20px;border:1px solid #ebe7dc;border-radius:15px;background:#fbfaf5;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/2 'Gowun Batang',serif;color:#56594f}.poem-preview-title{font:700 17px/1.8 'Gowun Batang',serif;color:#596a51;margin:0 0 9px}.poem-preview mark{padding:0 2px;border-radius:3px;background:#efe3c7;color:inherit}.poem-preview mark.poem-metaphor{background:#f2e3dd;color:#906a5e}.poem-preview mark.poem-repeat{background:#e5ecdf;color:#5f7657}.poem-draft-summary{padding:16px;border-radius:15px;background:#f6f5ee;margin:14px 0}.poem-draft-summary h3{font:700 13px 'Gowun Batang',serif;margin:0 0 8px;color:#65775d}.poem-draft-summary p{font:12px/1.8 'Gowun Batang',serif;white-space:pre-wrap;margin:4px 0;color:#686b60}.poem-ai-helper{margin-top:18px;border:1px solid #e7e5db;border-radius:15px;background:#faf9f4}.poem-ai-helper summary{padding:14px 16px;color:#66775e;font:600 12px 'Gowun Batang',serif;cursor:pointer}.poem-ai-content{padding:0 16px 16px}.poem-ai-key{display:flex;gap:8px;align-items:center}.poem-ai-key input{font-size:11px}.poem-ai-helper .chat-stream{height:195px;background:#fffefa;border-radius:12px}.poem-existing-list{display:grid;gap:12px}.poem-existing-card{padding:19px;border:1px solid #e8e5da;border-radius:16px;background:#fffefa}.poem-existing-card h3{font:700 18px 'Gowun Batang',serif;color:#596a51;margin:0 0 8px}.poem-existing-card p{font:13px/2 'Gowun Batang',serif;white-space:pre-wrap;color:#5d6056}.poem-existing-card img{display:block;max-width:100%;max-height:330px;margin:12px auto;border-radius:12px}.poem-error{color:#9f5e51;font:11px/1.6 'Gowun Dodum',sans-serif;min-height:16px}.poem-existing-loading{text-align:center;padding:32px;color:#858579;font:12px 'Gowun Batang',serif}
+.poem-stage{max-width:970px;margin:26px auto 42px}.poem-stage-heading{text-align:center;margin:20px auto 24px;max-width:700px}.poem-stage-heading h1,.poem-choice-card h2,.poem-work-card h2{font-family:'Gowun Batang','Gowun Dodum',serif;letter-spacing:-.04em}.poem-stage-heading h1{font-size:35px;line-height:1.5;margin:5px 0 9px}.poem-stage-heading p:last-child{font:13px/1.9 'Gowun Batang','Gowun Dodum',serif;color:#77796e}.poem-stepper{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:15px 0 22px}.poem-stepper span{padding:7px 12px;border:1px solid #e7e5db;border-radius:30px;background:#fffefa;color:#99978b;font:11px 'Gowun Batang',serif}.poem-stepper .is-current{background:#edf0e5;border-color:#d7e0ce;color:#5f7657}.poem-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:780px;margin:auto}.poem-choice-card{min-height:235px;padding:27px;border:1px solid #e6e5da;border-radius:23px;background:#fffefa;box-shadow:0 10px 26px #52624c0a;display:flex;flex-direction:column}.poem-choice-card:first-child{background:linear-gradient(145deg,#fffefa,#f4f3eb)}.poem-choice-card h2{font-size:23px;margin:12px 0 7px}.poem-choice-card p{font:13px/1.8 'Gowun Batang','Gowun Dodum',serif;color:#77796e;margin:0 0 20px}.poem-choice-card .button{margin-top:auto;width:fit-content}.poem-ornament{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#edf0e5;color:#71866a;font-size:23px}.poem-ornament.warm{background:#f6ebe2;color:#ad8063}.poem-work-card{padding:25px;border:1px solid #e7e5dc;border-radius:22px;background:#fffefa;box-shadow:0 12px 30px #52624c08}.poem-work-card h2{font-size:21px;margin:4px 0 8px}.poem-work-intro{font:12px/1.8 'Gowun Batang','Gowun Dodum',serif;color:#858579;margin:0 0 18px}.poem-prompts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.poem-prompt-card {
+  position: relative;
+  padding: 16px;
+  border: 2px solid #e9e6dc;
+  border-radius: 16px;
+  background: #faf9f3;
+}
+.poem-prompt-card h3{font:700 13px 'Gowun Batang','Gowun Dodum',serif;color:#65775d;margin:0 0 9px}.poem-prompt-value{min-height:43px;font:16px/1.6 'Gowun Batang',serif;color:#4f5849}.poem-free-prompt{margin-top:14px}.poem-free-prompt label,.poem-note-field{display:block;color:#5b6255;font:600 12px 'Gowun Batang','Gowun Dodum',serif}.poem-free-prompt textarea{margin-top:7px;min-height:75px;font:13px/1.8 'Gowun Batang',serif}.poem-stage-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px}.poem-notebook-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.poem-note-field textarea{display:block;margin-top:7px;min-height:79px;font:13px/1.8 'Gowun Batang',serif}.poem-note-field.full{grid-column:1/-1}.poem-write-layout{display:grid;grid-template-columns:1fr .82fr;gap:16px;align-items:start}.poem-write-field input,.poem-write-field textarea{font:15px/1.95 'Gowun Batang',serif}.poem-write-field textarea{min-height:270px;white-space:pre-wrap}.poem-counts{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.poem-counts span{padding:7px 10px;border-radius:20px;background:#f0f2e9;color:#67785f;font:11px 'Gowun Batang',serif}.poem-preview{min-height:180px;padding:20px;border:1px solid #ebe7dc;border-radius:15px;background:#fbfaf5;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/2 'Gowun Batang',serif;color:#56594f}.poem-preview-title{font:700 17px/1.8 'Gowun Batang',serif;color:#596a51;margin:0 0 9px}.poem-preview mark{padding:0 2px;border-radius:3px;background:#efe3c7;color:inherit}.poem-preview mark.poem-metaphor{background:#f2e3dd;color:#906a5e}.poem-preview mark.poem-repeat{background:#e5ecdf;color:#5f7657}.poem-draft-summary{padding:16px;border-radius:15px;background:#f6f5ee;margin:14px 0}.poem-draft-summary h3{font:700 13px 'Gowun Batang',serif;margin:0 0 8px;color:#65775d}.poem-draft-summary p{font:12px/1.8 'Gowun Batang',serif;white-space:pre-wrap;margin:4px 0;color:#686b60}.poem-ai-helper{margin-top:18px;border:1px solid #e7e5db;border-radius:15px;background:#faf9f4}.poem-ai-helper summary{padding:14px 16px;color:#66775e;font:600 12px 'Gowun Batang',serif;cursor:pointer}.poem-ai-content{padding:0 16px 16px}.poem-ai-key{display:flex;gap:8px;align-items:center}.poem-ai-key input{font-size:11px}.poem-ai-helper .chat-stream{height:195px;background:#fffefa;border-radius:12px}.poem-existing-list{display:grid;gap:12px}.poem-existing-card{padding:19px;border:1px solid #e8e5da;border-radius:16px;background:#fffefa}.poem-existing-card h3{font:700 18px 'Gowun Batang',serif;color:#596a51;margin:0 0 8px}.poem-existing-card p{font:13px/2 'Gowun Batang',serif;white-space:pre-wrap;color:#5d6056}.poem-existing-card img{display:block;max-width:100%;max-height:330px;margin:12px auto;border-radius:12px}.poem-error{color:#9f5e51;font:11px/1.6 'Gowun Dodum',sans-serif;min-height:16px}.poem-existing-loading{text-align:center;padding:32px;color:#858579;font:12px 'Gowun Batang',serif}
 @media(max-width:700px){.poem-stage{margin:14px auto 30px}.poem-stage-heading h1{font-size:28px}.poem-choice-grid,.poem-write-layout,.poem-prompts,.poem-notebook-grid{grid-template-columns:1fr}.poem-choice-card{min-height:195px;padding:21px}.poem-work-card{padding:17px}.poem-note-field.full{grid-column:auto}.poem-ai-key{align-items:stretch;flex-direction:column}.poem-ai-key .button{width:100%}.poem-write-field textarea{min-height:220px}}
+.poem-brainstorm {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #dfe5d8;
+  border-radius: 16px;
+  background: #f7f8f2;
+}
+.poem-choice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4vw, 36px);
+  max-width: 780px;
+  text-align: left;
+}
+.poem-choice-heading h1 { word-break: keep-all; }
+.poem-choice-illustration {
+  display: block;
+  flex: none;
+  width: clamp(150px, 25vw, 224px);
+  height: 138px;
+  object-fit: contain;
+}
+.poem-brainstorm-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.poem-brainstorm-heading .poem-work-intro { margin: 0; }
+.poem-helper-avatar {
+  --avatar-size: 34px;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  overflow: hidden;
+  border: 2px solid #fffefa;
+  border-radius: 50%;
+  background: #e7ecdf;
+  box-shadow: 0 0 0 1px #dbe2d2, 0 2px 5px #46544217;
+  color: #4e6649;
+  font: 700 13px/1 'Gowun Batang', 'Gowun Dodum', serif;
+}
+.poem-helper-avatar-heading { --avatar-size: 60px; font-size: 21px; }
+.poem-helper-avatar-guide { --avatar-size: 40px; font-size: 15px; }
+.poem-helper-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 91%;
+  opacity: 0;
+}
+.poem-helper-avatar.is-ready img { opacity: 1; }
+.poem-helper-avatar.is-ready .poem-helper-avatar-fallback { visibility: hidden; }
+.poem-helper-message {
+  display: flex;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 90%;
+}
+.poem-helper-message .message { min-width: 0; max-width: none; overflow-wrap: anywhere; }
+.poem-helper-summary { display: inline-flex; align-items: center; gap: 9px; vertical-align: middle; }
+.poem-brainstorm .chat-stream {
+  height: auto;
+  max-height: 265px;
+  margin-bottom: 13px;
+  padding: 10px;
+  border: 1px solid #e8e8dd;
+  border-radius: 12px;
+  background: #fffefa;
+  overscroll-behavior: contain;
+}
+.poem-brainstorm-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #53664b;
+  font: 700 13px 'Gowun Batang', serif;
+}
+.poem-brainstorm .chat-composer { border-top: 0; padding-top: 0; }
+.poem-brainstorm .chat-composer textarea { min-width: 0; }
+.poem-brainstorm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.poem-brainstorm-status { margin: 9px 0 0; color: #666a60; font: 12px/1.65 'Gowun Dodum', sans-serif; }
+.poem-brainstorm-direction { background: #edf1e6; margin-bottom: 0; }
+.poem-writing-direction { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e1e4d8; }
+.poem-writing-direction h4 { margin: 0 0 5px; color: #53664b; font: 700 13px 'Gowun Batang', serif; }
+.poem-draft-summary p { overflow-wrap: anywhere; }
+
+.poem-prompt-heading,
+.poem-diary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poem-prompt-heading { margin-bottom: 7px; }
+.poem-prompt-heading h3 { margin: 0; }
+.poem-prompt-illustration {
+  display: grid;
+  place-items: center;
+  height: 74px;
+  margin-bottom: 9px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f1eee3;
+  pointer-events: none;
+}
+.poem-prompt-illustration svg { display: block; width: 100%; height: 100%; }
+.poem-prompt-card.is-selected .poem-prompt-illustration { background: #e6edde; }
+.poem-prompt-card.is-selected {
+  border-color: #68835e;
+  background: #edf2e7;
+}
+.poem-prompt-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.poem-prompt-select:focus-visible { outline: 2px solid #536f48; outline-offset: -4px; }
+.poem-prompt-status {
+  display: inline-block;
+  min-height: 20px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 20px;
+  color: #506745;
+  font: 700 11px/1.5 'Gowun Batang', serif;
+  overflow-wrap: anywhere;
+}
+.poem-prompt-card.is-selected .poem-prompt-status { background: #dce8d6; }
+.poem-prompt-navigation { position: relative; z-index: 1; display: flex; gap: 5px; }
+.poem-prompt-navigation .tool-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #eef1e7;
+  border-color: #d9e2d2;
+  color: #4f6648;
+  font-size: 15px;
+}
+.poem-prompt-navigation .tool-button:hover { background: #e0e9da; }
+.poem-prompt-navigation .tool-button:focus-visible { outline: 2px solid #657e59; outline-offset: 2px; }
+
+.poem-diary {
+  margin: 15px 0;
+  padding: 13px 16px;
+  border: 1px solid #e5e7da;
+  border-radius: 14px;
+  background: #f6f6ee;
+  color: #5c6257;
+  font: 13px/1.7 'Gowun Batang', 'Gowun Dodum', serif;
+}
+.poem-diary-bar { flex-wrap: wrap; margin-bottom: 5px; }
+.poem-diary h3 { margin: 0; color: #52684a; font: 700 13px/1.6 'Gowun Batang', serif; }
+.poem-diary time { color: #687264; font-size: 11px; }
+.poem-diary p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.poem-diary strong { display: block; overflow-wrap: anywhere; }
+.poem-diary [role="status"]:not(:empty) { color: #52684a; }
+.poem-diary [role="status"]:empty { margin: 0; }
+.poem-diary [data-action="poem-diary-retry"] { margin-top: 6px; }
+
+@media (max-width: 520px) {
+  .poem-choice-heading { flex-direction: column-reverse; gap: 4px; text-align: center; }
+  .poem-choice-illustration { width: 156px; height: 96px; }
+  .poem-brainstorm { padding: 13px; }
+  .poem-brainstorm .chat-composer { flex-direction: column; align-items: stretch; }
+  .poem-brainstorm .chat-composer .button { align-self: flex-end; }
+}

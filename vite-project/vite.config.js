@@ -11,6 +11,8 @@ export default defineConfig({
         roles: resolve(import.meta.dirname, 'roles.html'),
         mypage: resolve(import.meta.dirname, 'mypage.html'),
         badgeBoard: resolve(import.meta.dirname, 'badgeBoard.html'),
+        anthology: resolve(import.meta.dirname, 'anthology.html'),
+        sharedBoard: resolve(import.meta.dirname, 'sharedBoard.html'),
       },
     },
   },

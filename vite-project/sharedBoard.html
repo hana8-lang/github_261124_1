@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#fbf8f1">
+    <title>나눔 게시판 | 인성보감</title>
+  </head>
+  <body>
+    <header class="topbar"><a class="brand" href="/">인성보감</a><nav class="student-nav"><a href="/">처음 화면</a><a href="/student.html?category=poem">시 노트북</a></nav></header>
+    <main class="student-main shared-board">
+      <h1>나눔 게시판</h1>
+      <p id="shared-board-access" role="status">로그인 상태를 확인하고 있어요…</p>
+      <div id="shared-board-content" hidden>
+        <form id="shared-board-form" class="shared-board-card">
+          <label for="shared-board-body" id="shared-board-label">친구들과 나눌 글</label>
+          <p id="shared-board-hint">이름, 이메일, 학교와 연락처는 적지 않아요.</p>
+          <textarea id="shared-board-body" rows="4" required aria-describedby="shared-board-hint"></textarea>
+          <div class="shared-board-actions">
+            <button type="submit" class="button button-primary" id="shared-board-save">글 올리기</button>
+            <button type="button" class="button button-secondary" id="shared-board-cancel" hidden>수정 취소</button>
+          </div>
+        </form>
+        <p id="shared-board-status" class="save-status" role="status"></p>
+        <p id="shared-board-list-status" class="save-status" role="status"></p>
+        <section id="shared-board-posts" aria-label="나눔 글"></section>
+      </div>
+    </main>
+    <dialog id="shared-board-delete" class="delete-dialog" aria-labelledby="shared-board-delete-title">
+      <h2 id="shared-board-delete-title">이 글을 지울까요?</h2>
+      <p id="shared-board-delete-status" class="save-status" role="status"></p>
+      <div class="dialog-actions">
+        <form method="dialog"><button class="button button-secondary" autofocus>취소</button></form>
+        <button type="button" class="button button-danger" id="shared-board-confirm">글 지우기</button>
+      </div>
+    </dialog>
+    <script type="module" src="/src/sharedBoard.js"></script>
+  </body>
+</html>

@@ -1,0 +1,75 @@
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
+
+.class-feature-panel {
+  margin-bottom: 22px;
+  padding: clamp(14px, 2.5vw, 22px);
+  border: 1px solid #e1e5d8;
+  border-radius: 18px;
+  background: #f6f6ee;
+  color: #485840;
+  font: 14px/1.55 'Gowun Batang', 'Gowun Dodum', serif;
+}
+
+.class-feature-panel h2 {
+  margin: 0 0 12px;
+  font: 700 21px/1.45 'Gowun Batang', 'Gowun Dodum', serif;
+}
+
+.class-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.class-feature-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 49px;
+  padding: 7px 12px;
+  border: 1px solid #e6e8df;
+  border-radius: 11px;
+  background: #fffefa;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.class-feature-option:has(input:disabled) { cursor: default; }
+.class-feature-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.class-feature-switch {
+  position: relative;
+  flex: 0 0 62px;
+  height: 29px;
+  border: 1px solid #d9ded3;
+  border-radius: 20px;
+  background: #e9ebe3;
+  color: #505d49;
+  font: 700 10px/27px 'DM Sans', sans-serif;
+}
+
+.class-feature-switch::before {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fffefa;
+  box-shadow: 0 1px 3px #34452d35;
+  content: '';
+}
+
+.class-feature-switch::after { position: absolute; right: 8px; content: 'OFF'; }
+.class-feature-option input:checked + .class-feature-switch { border-color: #536d4d; background: #536d4d; color: #fffefa; }
+.class-feature-option input:checked + .class-feature-switch::before { right: 4px; left: auto; }
+.class-feature-option input:checked + .class-feature-switch::after { right: auto; left: 9px; content: 'ON'; }
+.class-feature-option input:focus-visible + .class-feature-switch { outline: 2px solid #526c4b; outline-offset: 3px; }
+.class-feature-option input:disabled + .class-feature-switch { opacity: .7; }
+.class-feature-feedback { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 8px; }
+.class-feature-feedback .save-status { margin: 0; font: 13px/1.55 'Gowun Batang', 'Gowun Dodum', serif; }
+
+@media (max-width: 580px) {
+  .class-feature-grid { grid-template-columns: 1fr; }
+}

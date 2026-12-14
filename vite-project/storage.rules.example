@@ -4,16 +4,24 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
-      return request.auth != null && request.auth.uid in REPLACE_WITH_ADMIN_UIDS;
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && !(request.auth.uid in REPLACE_WITH_TEST_UIDS)
+        && request.auth.uid in REPLACE_WITH_ADMIN_UIDS;
+    }
+    function ownsFile(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function uploadingPng(uid) {
+      return ownsFile(uid) && request.resource != null
+        && request.resource.contentType == 'image/png' && request.resource.size < 10 * 1024 * 1024;
     }
     match /students/{uid}/activities/{activityId}/drawing.png {
-      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
-      // Uploads and replacements must use the signed-in student's own path.
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource != null
-        && request.resource.contentType == 'image/png'
-        && request.resource.size < 10 * 1024 * 1024;
-      allow delete: if isAdmin();
+      allow read, delete: if isAdmin() || ownsFile(uid);
+      allow create, update: if uploadingPng(uid);
+    }
+    match /students/{uid}/activities/{activityId}/drawings/{filename} {
+      allow read, delete: if isAdmin() || ownsFile(uid);
+      allow create, update: if filename.matches('^[A-Za-z0-9_-]{1,128}\\.png$') && uploadingPng(uid);
     }
 
     // Files outside the activity drawing path cannot be accessed by clients.

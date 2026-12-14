@@ -1,9 +1,12 @@
-import { collection, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage'
-import { auth, db, storage } from './firebaseConfig.js'
+import { collection, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where } from 'firebase/firestore'
+import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage'
+import { auth, db, isDemoUser, storage } from './firebaseConfig.js'
+import { DEMO_LABEL } from './accountIdentity.js'
+import { studentBadgeIds } from './badges.js'
+import { activityDrawingPath, ownedActivityDrawingPath } from './activityDrawing.js'
 
 function requireUser(user) {
-  if (!db || !storage) throw Object.assign(new Error('Firebase 설정을 확인해 주세요.'), { code: 'app/not-configured' })
+  if (!db) throw Object.assign(new Error('Firebase 설정을 확인해 주세요.'), { code: 'app/not-configured' })
   if (!user?.uid || auth?.currentUser?.uid !== user.uid) {
     throw Object.assign(new Error('로그인을 다시 확인해 주세요.'), { code: 'app/auth-required' })
   }
@@ -12,9 +15,7 @@ function requireUser(user) {
 function userInfo(user) {
   return {
     uid: user.uid,
-    email: user.email || null,
-    displayName: user.displayName || null,
-    photoURL: user.photoURL || null,
+    ...(isDemoUser(user) ? { isDemo: true, testId: DEMO_LABEL } : {}),
   }
 }
 
@@ -36,84 +37,58 @@ export async function getMyStudentNumber(user) {
 
 export async function ensureStudentProfile(user) {
   requireUser(user)
+  if (isDemoUser(user)) return
+  await writeStudentProfile(user)
+}
+
+function writeStudentProfile(user, selectedNumber) {
   const userRef = doc(db, 'users', user.uid)
   const directoryRef = doc(db, 'classDirectory', user.uid)
-  const [profileSnapshot, directorySnapshot] = await Promise.all([getDoc(userRef), getDoc(directoryRef)])
-  const savedNumber = profileSnapshot.data()?.studentNumber ?? directorySnapshot.data()?.studentNumber
-  const studentNumber = isClassAttendanceNumber(savedNumber) ? savedNumber : null
-  const displayName = user.displayName || '학생'
-  const profile = {
-    uid: user.uid,
-    displayName: user.displayName || user.email || '학생',
-    email: user.email || null,
-    photoURL: user.photoURL || null,
-    lastLoginAt: serverTimestamp(),
-    ...(studentNumber ? { studentNumber } : {}),
-  }
-  const directory = {
-    uid: user.uid,
-    displayName,
-    updatedAt: serverTimestamp(),
-    ...(studentNumber ? { studentNumber } : {}),
-  }
-  const batch = writeBatch(db)
-  batch.set(userRef, profile, { merge: true })
-  batch.set(directoryRef, directory, { merge: true })
-  await batch.commit()
+  return runTransaction(db, async transaction => {
+    const [profile, directory] = await Promise.all([transaction.get(userRef), transaction.get(directoryRef)])
+    requireUser(user)
+    const savedNumber = profile.data()?.studentNumber ?? directory.data()?.studentNumber
+    if (selectedNumber && isClassAttendanceNumber(savedNumber) && savedNumber !== selectedNumber) {
+      throw Object.assign(new Error('출석번호는 한 번 등록하면 바꿀 수 없어요.'), { code: 'app/student-number-already-set' })
+    }
+    const number = isClassAttendanceNumber(savedNumber) ? savedNumber : selectedNumber
+    const data = { uid: user.uid, ...(number ? { studentNumber: number } : {}) }
+    transaction.set(userRef, { ...data, lastLoginAt: serverTimestamp() })
+    transaction.set(directoryRef, { ...data, publicRoster: true, updatedAt: serverTimestamp() })
+    return number
+  })
+}
+
+function classRoster(...conditions) {
+  return query(collection(db, 'classDirectory'), where('publicRoster', '==', true), ...conditions)
 }
 
 export async function saveStudentNumber(user, studentNumber) {
   requireUser(user)
+  if (isDemoUser(user)) throw Object.assign(new Error('출석번호는 일반 학생 계정으로 등록할 수 있어요.'), { code: 'app/demo-account' })
   if (!isClassAttendanceNumber(studentNumber)) {
     throw Object.assign(new Error('1~14번 또는 51~61번 중에서 선택해 주세요.'), { code: 'app/invalid-student-number' })
   }
-
-  const userRef = doc(db, 'users', user.uid)
-  const directoryRef = doc(db, 'classDirectory', user.uid)
-  const [profileSnapshot, directorySnapshot] = await Promise.all([getDoc(userRef), getDoc(directoryRef)])
-  const savedNumber = profileSnapshot.data()?.studentNumber ?? directorySnapshot.data()?.studentNumber
-  if (isClassAttendanceNumber(savedNumber)) {
-    if (savedNumber !== studentNumber) throw Object.assign(new Error('출석번호는 한 번 등록하면 바꿀 수 없어요. 수정이 필요하면 선생님께 말씀해 주세요.'), { code: 'app/student-number-already-set' })
-    if (!isClassAttendanceNumber(profileSnapshot.data()?.studentNumber)) {
-      const batch = writeBatch(db)
-      batch.set(userRef, {
-        uid: user.uid,
-        displayName: user.displayName || user.email || '학생',
-        email: user.email || null,
-        photoURL: user.photoURL || null,
-        lastLoginAt: serverTimestamp(),
-        studentNumber: savedNumber,
-      }, { merge: true })
-      await batch.commit()
-    }
-    return savedNumber
+  const savedNumber = await getMyStudentNumber(user)
+  if (savedNumber) {
+    if (savedNumber !== studentNumber) throw Object.assign(new Error('출석번호는 한 번 등록하면 바꿀 수 없어요.'), { code: 'app/student-number-already-set' })
+    return writeStudentProfile(user, savedNumber)
   }
 
-  const duplicates = await getDocs(query(collection(db, 'classDirectory'), where('studentNumber', '==', studentNumber)))
+  const duplicates = await getDocs(classRoster(where('studentNumber', '==', studentNumber)))
   if (duplicates.docs.some(item => item.id !== user.uid)) {
     throw Object.assign(new Error('이미 등록된 번호예요. 본인의 출석번호를 다시 확인해 주세요.'), { code: 'app/student-number-in-use' })
   }
 
-  const displayName = user.displayName || '학생'
-  const batch = writeBatch(db)
-  batch.set(userRef, {
-    uid: user.uid,
-    displayName: user.displayName || user.email || '학생',
-    email: user.email || null,
-    photoURL: user.photoURL || null,
-    lastLoginAt: serverTimestamp(),
-    studentNumber,
-  }, { merge: true })
-  batch.set(directoryRef, { uid: user.uid, displayName, studentNumber, updatedAt: serverTimestamp() }, { merge: true })
-  await batch.commit()
-  return studentNumber
+  return writeStudentProfile(user, studentNumber)
 }
 
-export async function saveActivity({ id, user, category, categoryLabel, mode = '', type = '', activityDate = '', needsReview = false, reviewReason = '', fields, conversation, turns, drawing, clientCreatedAt, onProgress = () => {} }) {
+export async function saveActivity({ id, user, category, categoryLabel, mode = '', type = '', activityDate = '', needsReview = false, reviewReason = '', fields, conversation, turns, drawing, editing = false, clientCreatedAt, onProgress = () => {} }) {
   requireUser(user)
   let image = null
   if (drawing?.blob) {
-    const storagePath = `students/${user.uid}/activities/${id}/drawing.png`
+    if (!storage) throw Object.assign(new Error('그림 보관함이 설정되지 않았어요.'), { code: 'storage/no-default-bucket' })
+    const storagePath = activityDrawingPath(user.uid, id, drawing.revision)
     const imageRef = ref(storage, storagePath)
     const upload = uploadBytesResumable(imageRef, drawing.blob, { contentType: 'image/png' })
     await new Promise((resolve, reject) => {
@@ -151,9 +126,39 @@ export async function saveActivity({ id, user, category, categoryLabel, mode = '
     clientCreatedAt,
     createdAt: serverTimestamp(),
   }
-  // Reuse the draft's ID if a failed submission is retried.
-  await setDoc(doc(db, 'studentActivities', id), record)
-  return { ...record, id }
+  const activityRef = doc(db, 'studentActivities', id)
+  const { saved, replacedPath } = await runTransaction(db, async transaction => {
+    const previous = (await transaction.get(activityRef)).data()
+    requireUser(user)
+    if (editing && !previous) throw Object.assign(new Error('이미 삭제된 시예요. 시 목록을 다시 확인해 주세요.'), { code: 'poem/missing' })
+    if (editing && previous?.pass === true) throw Object.assign(new Error('교사가 PASS를 해제한 뒤 이 시를 수정할 수 있어요.'), { code: 'poem/pass-locked' })
+    const saved = { ...record }
+    if (previous) {
+      if (previous.uid !== user.uid) throw Object.assign(new Error('기록의 작성자를 확인할 수 없어요.'), { code: 'app/auth-required' })
+      saved.createdAt = previous.createdAt
+      const changedPoemText = editing && (record.title !== previous.title || fields.body !== previous.fields?.body)
+      if (editing) {
+        const previousFields = Object.fromEntries(Object.entries(previous.fields || {})
+          .filter(([key]) => !['displayName', 'email', 'photoURL', 'name'].includes(key)))
+        saved.fields = { ...previousFields, ...fields }
+        saved.drawing = image || previous.drawing || null
+        saved.conversation = previous.conversation || []
+        saved.turns = previous.turns ?? turns
+      }
+      // A retry must keep any review that was saved after the original submission.
+      for (const key of ['needsReview', 'reviewReason', 'reviewedBy', 'reviewedAt']) {
+        if (changedPoemText && record.needsReview && (key === 'needsReview' || key === 'reviewReason')) continue
+        if (Object.hasOwn(previous, key)) saved[key] = previous[key]
+        else delete saved[key]
+      }
+    }
+    transaction.set(activityRef, saved)
+    return { saved, replacedPath: image && previous?.drawing ? ownedActivityDrawingPath(previous.drawing, user.uid, id) : '' }
+  })
+  if (replacedPath && replacedPath !== image.storagePath && auth.currentUser?.uid === user.uid) {
+    await deleteObject(ref(storage, replacedPath)).catch(() => {})
+  }
+  return { ...saved, id }
 }
 
 export async function saveWageEntry({ id, user, fields, clientCreatedAt }) {
@@ -206,6 +211,10 @@ export function watchMyActivities(user, onRecords, onError) {
 
 export function watchMyBadge(user, onBadge, onError) {
   requireUser(user)
+  if (isDemoUser(user)) {
+    onBadge(null)
+    return () => {}
+  }
   return onSnapshot(doc(db, 'badges', user.uid), snapshot => {
     onBadge(snapshot.exists() && snapshot.data().hasBadge ? snapshot.data() : null)
   }, onError)
@@ -213,6 +222,7 @@ export function watchMyBadge(user, onBadge, onError) {
 
 export function watchClassBadgeBoard(user, onEntries, onError) {
   requireUser(user)
+  if (isDemoUser(user)) throw Object.assign(new Error('뱃지 게시판은 일반 학생 계정으로 이용할 수 있어요.'), { code: 'app/demo-account' })
   let directory = []
   let badges = []
   let directoryReady = false
@@ -220,6 +230,7 @@ export function watchClassBadgeBoard(user, onEntries, onError) {
   let active = true
   let failed = false
   const reportError = error => {
+    if (!active) return
     failed = true
     onError?.(error)
   }
@@ -227,7 +238,7 @@ export function watchClassBadgeBoard(user, onEntries, onError) {
     if (!active || failed || !directoryReady || !badgesReady) return
     const entries = new Map(directory.map(item => [item.uid, item]))
     for (const badge of badges) {
-      if (!entries.has(badge.uid)) entries.set(badge.uid, { uid: badge.uid, displayName: '이름 미등록' })
+      if (!entries.has(badge.uid)) entries.set(badge.uid, { uid: badge.uid })
       entries.get(badge.uid).badgeData = badge
     }
     onEntries([...entries.values()].map(item => ({
@@ -235,8 +246,8 @@ export function watchClassBadgeBoard(user, onEntries, onError) {
       badgeIds: studentBadgeIds(item.badgeData),
     })))
   }
-  const stopDirectory = onSnapshot(collection(db, 'classDirectory'), snapshot => {
-    directory = snapshot.docs.map(item => ({ uid: item.id, ...item.data() }))
+  const stopDirectory = onSnapshot(classRoster(), snapshot => {
+    directory = snapshot.docs.map(item => ({ uid: item.id, studentNumber: item.data().studentNumber }))
     directoryReady = true
     publish()
   }, reportError)
@@ -260,6 +271,7 @@ export function firebaseErrorMessage(error) {
     case 'storage/unauthenticated': return '로그인이 만료되었어요. 처음 화면에서 다시 로그인해 주세요.'
     case 'permission-denied': return '기록을 저장하거나 읽을 권한이 없어요. 선생님께 Firestore 보안 규칙 확인을 부탁해 주세요.'
     case 'storage/unauthorized': return '그림을 올릴 권한이 없어요. 선생님께 Storage 보안 규칙 확인을 부탁해 주세요.'
+    case 'storage/no-default-bucket':
     case 'storage/bucket-not-found':
     case 'storage/project-not-found': return '그림 보관함을 찾지 못했어요. Firebase Storage 설정을 확인해 주세요.'
     case 'unavailable':
@@ -267,6 +279,10 @@ export function firebaseErrorMessage(error) {
     case 'storage/retry-limit-exceeded': return '연결이 원활하지 않아요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
     case 'resource-exhausted':
     case 'storage/quota-exceeded': return 'Firebase 사용 한도에 도달했어요. 선생님께 알려 주세요.'
+    case 'app/demo-account':
+    case 'poem/missing':
+    case 'poem/pass-locked':
+    case 'poem-rank/invalid':
     case 'app/invalid-wage': return error.message
     default: return '기록을 저장하거나 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
   }

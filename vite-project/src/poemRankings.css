@@ -1,0 +1,45 @@
+.poem-archive-views, .poem-ranked-title, .poem-rank-badges, .poem-rank-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+}
+
+.poem-archive-views { margin-bottom: 12px; }
+.poem-archive-views button { min-height: 37px; padding-inline: 12px; font: 700 13px 'Gowun Batang', serif; }
+.poem-ranked-title { margin: 5px 0 8px; }
+.poem-ranked-title h3 { margin: 0; }
+.poem-rank-badge {
+  padding: 4px 9px;
+  border: 1px solid #dce5d3;
+  border-radius: 20px;
+  background: #eef2e8;
+  color: #456141;
+  font: 700 12px/1.4 'Gowun Batang', 'Gowun Dodum', serif;
+}
+.poem-rank-badge.anthology-badge { border-color: #e5d4af; background: #f6ebd3; color: #695327; }
+.poem-rank-controls { margin-top: 13px; }
+.poem-rank-controls label { display: flex; align-items: center; gap: 7px; font: 700 13px 'Gowun Batang', serif; }
+.poem-rank-controls select { width: auto; min-height: 39px; padding: 7px 10px; font: inherit; }
+.poem-rank-controls .button { min-height: 39px; font: 700 13px 'Gowun Batang', serif; }
+#poem-archive-status:empty { display: none; }
+.poem-artwork-upload {
+  min-width: 0;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #dfe5d7;
+  border-radius: 13px;
+  background: #f3f5ec;
+  color: #4e6247;
+  font: 14px/1.6 'Gowun Batang', 'Gowun Dodum', serif;
+}
+.poem-artwork-upload legend { padding: 0 5px; font-weight: 700; }
+.poem-artwork-upload p { margin: 0 0 8px; font-size: 12px; }
+.poem-artwork-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.poem-artwork-file { position: relative; display: inline-flex; cursor: pointer; }
+.poem-artwork-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.poem-artwork-file:has(input:focus-visible) { outline: 2px solid #536f48; outline-offset: 3px; }
+.poem-artwork-file:has(input:disabled) { opacity: .55; cursor: default; }
+.poem-artwork-upload img:not([hidden]) { display: block; max-width: 100%; max-height: 200px; margin: 10px auto 3px; border-radius: 9px; object-fit: contain; }
+.poem-artwork-upload .save-status { margin: 7px 0 0; }
+.monitor-poem-artwork { display: block; max-width: 100%; max-height: 175px; margin: 8px auto; border-radius: 10px; object-fit: contain; }

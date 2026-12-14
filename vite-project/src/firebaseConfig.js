@@ -2,6 +2,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { getStorage } from 'firebase/storage'
+import { DEMO_LABEL } from './accountIdentity.js'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -13,7 +14,7 @@ const firebaseConfig = {
 }
 
 export const missingFirebaseConfig = Object.entries(firebaseConfig)
-  .filter(([, value]) => !value)
+  .filter(([key, value]) => key !== 'storageBucket' && !value)
   .map(([key]) => key)
 
 export const firebaseConfigured = missingFirebaseConfig.length === 0
@@ -24,11 +25,18 @@ export const firebaseApp = firebaseConfigured
 
 export const auth = firebaseApp ? getAuth(firebaseApp) : null
 export const db = firebaseApp ? getFirestore(firebaseApp) : null
-export const storage = firebaseApp ? getStorage(firebaseApp) : null
+export const storage = firebaseApp && firebaseConfig.storageBucket ? getStorage(firebaseApp) : null
 export const adminUids = [...new Set((import.meta.env.VITE_FIREBASE_ADMIN_UID || '').split(',').map(uid => uid.trim()).filter(Boolean))]
+export const TEACHER_ADMIN_UID = 'lvABfDu1Xzb0qjPOQV9bxG7tyWA2'
+const testUids = new Set((import.meta.env.VITE_FIREBASE_TEST_UID || '').split(',').map(uid => uid.trim()).filter(Boolean))
+export const DEMO_STUDENT_NAME = DEMO_LABEL
+
+export function isDemoUser(user) {
+  return Boolean(user?.uid && (user.isAnonymous || testUids.has(user.uid)))
+}
 
 export function isAdminUser(user) {
-  return Boolean(user?.uid && adminUids.includes(user.uid))
+  return Boolean(user?.uid === TEACHER_ADMIN_UID && !isDemoUser(user) && adminUids.includes(user.uid))
 }
 
 export const googleProvider = firebaseConfigured

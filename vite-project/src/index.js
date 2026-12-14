@@ -1,10 +1,12 @@
 import './styles.css'
 import './mypage.css'
 import './badges.css'
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
-import { auth, firebaseConfigured, googleProvider, isAdminUser, missingFirebaseConfig } from './firebaseConfig.js'
-import { ensureStudentProfile, watchMyBadge } from './studentRepository.js'
+import { onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
+import { auth, DEMO_STUDENT_NAME, firebaseConfigured, googleProvider, isAdminUser, isDemoUser, missingFirebaseConfig, TEACHER_ADMIN_UID } from './firebaseConfig.js'
+import { studentLabel } from './accountIdentity.js'
+import { ensureStudentProfile, firebaseErrorMessage, watchMyBadge } from './studentRepository.js'
 import { badgeById, renderBadge, studentBadgeIds } from './badges.js'
+import { watchClassFeatures } from './classFeatures.js'
 
 document.querySelector('#app').innerHTML = `
   <header class="topbar">
@@ -23,21 +25,17 @@ document.querySelector('#app').innerHTML = `
         <div class="actions" id="member-actions" hidden>
           <a class="button button-primary" href="/student.html">학생으로 시작하기 <span aria-hidden="true">→</span></a>
           <a class="button button-secondary" href="/roles.html">우리 반 1인 1역</a>
+          <a class="button button-secondary" href="/sharedBoard.html">나눔 게시판</a>
           <a id="teacher-monitor-link" class="button button-secondary" href="/teacherMonitor.html" hidden>교사 모니터링 <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="login-invitation" id="login-invitation">
-          <p>활동을 시작하려면 Google 계정으로 로그인해 주세요.</p>
-          <button class="button button-primary google-login" type="button">Google로 로그인하고 시작하기 <span aria-hidden="true">→</span></button>
+        <div class="login-invitation demo-invitation" id="login-invitation" hidden>
+          <button id="demo-login" class="button button-secondary" type="button">테스트 계정으로 시작하기 <span aria-hidden="true">→</span></button>
+          <p>발표 중에 작성한 내용은 sn 체험 기록으로 표시돼요.</p>
         </div>
         <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
         <p class="privacy-note"><span aria-hidden="true">♡</span> 나의 배움과 마음을 소중히 기록하는 곳</p>
       </div>
-      <div class="art-card" role="img" aria-label="따뜻한 햇살 아래 언덕과 꽃이 있는 풍경">
-        <div class="sun"></div><div class="cloud cloud-one"></div><div class="cloud cloud-two"></div>
-        <div class="hill hill-back"></div><div class="hill hill-front"></div>
-        <div class="flower flower-one">✿</div><div class="flower flower-two">✿</div>
-        <div class="art-caption"><span>오늘의 나를 발견해요</span><span class="caption-heart">♥</span></div>
-      </div>
+      <img class="art-card" src="/images/poetry-welcome.jpg" width="1280" height="720" alt="햇살이 비치는 창가에 펼쳐진 노트와 연필" fetchpriority="high" decoding="async">
     </section>
     <section class="steps" aria-labelledby="steps-title">
       <div class="section-heading"><p class="eyebrow">MY LEARNING JOURNAL</p><h2 id="steps-title">오늘 기록할 수 있는 것들</h2></div>
@@ -54,16 +52,21 @@ document.querySelector('#app').innerHTML = `
 const authButton = document.querySelector('#auth-button')
 const authUser = document.querySelector('#auth-user')
 const memberActions = document.querySelector('#member-actions')
+const classRolesLink = memberActions.querySelector('a[href="/roles.html"]')
 const otherActivitiesLink = memberActions.querySelector('a[href="/student.html"]')
 otherActivitiesLink.href = '/student.html?activities=other'
 otherActivitiesLink.textContent = '다른 활동 시작하기 →'
 otherActivitiesLink.classList.remove('button-primary')
 otherActivitiesLink.classList.add('button-secondary')
 const loginInvitation = document.querySelector('#login-invitation')
-loginInvitation.hidden = true
+const demoLogin = document.querySelector('#demo-login')
 const authMessage = document.querySelector('#auth-message')
 let stopBadge = () => {}
 let pendingRole = null
+try { pendingRole = sessionStorage.getItem('google-sign-in-role') } catch {}
+let authBusy = false
+let authKnown = false
+let classFeatures = null
 document.querySelector('#teacher-monitor-link')?.remove()
 const profileLink = document.createElement('a')
 profileLink.className = 'profile-link'
@@ -90,7 +93,7 @@ document.querySelector('.welcome-copy').insertBefore(roleNotice, document.queryS
 const teacherEntry = document.createElement('a')
 teacherEntry.href = '#teacher-entry'
 teacherEntry.className = 'teacher-entry-link'
-teacherEntry.textContent = '교사 입장'
+teacherEntry.textContent = '서울초등학교'
 const footer = document.querySelector('footer')
 const footerNote = document.createElement('small')
 footerNote.className = 'teacher-entry-note'
@@ -98,6 +101,7 @@ footerNote.append(teacherEntry)
 footer.append(footerNote)
 const badgeBoardNote = document.createElement('small')
 badgeBoardNote.className = 'teacher-entry-note'
+badgeBoardNote.hidden = true
 const badgeBoardLink = document.createElement('a')
 badgeBoardLink.href = '/badgeBoard.html'
 badgeBoardLink.className = 'teacher-entry-link'
@@ -106,6 +110,7 @@ badgeBoardNote.append(badgeBoardLink)
 footer.append(badgeBoardNote)
 
 async function enterAsStudent() {
+  if (authBusy) return
   if (!auth || !firebaseConfigured) {
     showAuthMessage(`학생 입장을 위해 Firebase 설정이 필요합니다: ${missingFirebaseConfig.join(', ')}`, true)
     return
@@ -114,7 +119,7 @@ async function enterAsStudent() {
     try {
       await ensureStudentProfile(auth.currentUser)
       window.location.assign('/student.html?category=poem')
-    } catch (error) { showAuthMessage(`학생 정보를 준비하지 못했습니다. ${error.message}`, true) }
+    } catch (error) { showAuthMessage(firebaseErrorMessage(error), true) }
     return
   }
   pendingRole = 'student'
@@ -126,13 +131,14 @@ async function enterAsStudent() {
 }
 
 async function enterAsTeacher() {
+  if (authBusy) return
   if (!auth || !firebaseConfigured) {
     roleNotice.textContent = `교사 로그인을 위해 Firebase 설정이 필요합니다: ${missingFirebaseConfig.join(', ')}`
     roleNotice.hidden = false
     return
   }
-  if (auth.currentUser && isAdminUser(auth.currentUser)) {
-    window.location.assign('/teacherMonitor.html')
+  if (auth.currentUser) {
+    await finishRoleEntry(auth.currentUser, 'teacher')
     return
   }
   roleNotice.hidden = true
@@ -145,6 +151,7 @@ async function enterAsTeacher() {
 }
 
 async function enterAsOtherActivities() {
+  if (authBusy) return
   if (!auth || !firebaseConfigured) {
     showAuthMessage(`활동을 열려면 Firebase 설정이 필요합니다: ${missingFirebaseConfig.join(', ')}`, true)
     return
@@ -153,7 +160,7 @@ async function enterAsOtherActivities() {
     try {
       await ensureStudentProfile(auth.currentUser)
       window.location.assign('/student.html?activities=other')
-    } catch (error) { showAuthMessage(`학생 정보를 준비하지 못했습니다. ${error.message}`, true) }
+    } catch (error) { showAuthMessage(firebaseErrorMessage(error), true) }
     return
   }
   pendingRole = 'other'
@@ -169,11 +176,11 @@ async function finishRoleEntry(user, role) {
     try {
       await ensureStudentProfile(user)
       window.location.assign(role === 'other' ? '/student.html?activities=other' : '/student.html?category=poem')
-    } catch (error) { showAuthMessage(`학생 정보를 준비하지 못했습니다. ${error.message}`, true) }
-  } else if (isAdminUser(user)) {
+    } catch (error) { showAuthMessage(firebaseErrorMessage(error), true) }
+  } else if (user?.uid === TEACHER_ADMIN_UID && isAdminUser(user)) {
     window.location.assign('/teacherMonitor.html')
   } else {
-    roleNotice.textContent = '이 계정은 교사 관리자로 등록되어 있지 않습니다. 학생으로 입장하려면 학생 버튼을 눌러 주세요.'
+    roleNotice.textContent = '교사 계정으로 로그인해야 입장할 수 있습니다.'
     roleNotice.hidden = false
   }
 }
@@ -181,44 +188,74 @@ async function finishRoleEntry(user, role) {
 studentEntry.addEventListener('click', event => { event.preventDefault(); enterAsStudent() })
 otherActivitiesLink.addEventListener('click', event => { event.preventDefault(); enterAsOtherActivities() })
 teacherEntry.addEventListener('click', event => { event.preventDefault(); enterAsTeacher() })
+demoLogin.addEventListener('click', enterAsDemo)
 
 function showAuthMessage(message, isError = false) {
   authMessage.textContent = message
   authMessage.classList.toggle('is-error', isError)
 }
 
+function setAuthBusy(busy) {
+  authBusy = busy
+  authButton.disabled = busy || (!auth?.currentUser && !firebaseConfigured)
+  demoLogin.disabled = busy || !firebaseConfigured
+}
+
+function renderFeatureAccess(user) {
+  loginInvitation.hidden = !authKnown || Boolean(user) || !classFeatures?.showTestAccountLogin
+  badgeBoardNote.hidden = !authKnown || isDemoUser(user) || !classFeatures?.showBadgeBoard
+}
+
 function renderUser(user) {
   stopBadge()
   stopBadge = () => {}
+  authKnown = true
   const isSignedIn = Boolean(user)
+  const isDemo = isDemoUser(user)
   memberActions.hidden = !isSignedIn
-  loginInvitation.hidden = true
+  renderFeatureAccess(user)
+  classRolesLink.hidden = isDemo
+  footerNote.hidden = isDemo
   authUser.hidden = !isSignedIn
   authButton.textContent = isSignedIn ? '로그아웃' : 'Google 로그인'
-  authButton.disabled = !isSignedIn && !firebaseConfigured
+  setAuthBusy(authBusy)
   if (isSignedIn) {
     stopBadge = watchMyBadge(user, badge => {
       headerBadges.innerHTML = studentBadgeIds(badge).map(id => renderBadge(id, { compact: true })).join('')
       profileLink.setAttribute('aria-label', `학생 마이페이지, ${studentBadgeIds(badge).map(id => badgeById[id]?.name).filter(Boolean).join(', ')}`)
     }, error => console.error('Badge lookup failed:', error))
-    authUser.textContent = `${user.displayName || user.email || '로그인됨'}님`
-    showAuthMessage('Google 로그인되었습니다.')
+    authUser.textContent = isDemo ? `${DEMO_STUDENT_NAME} · 발표용` : studentLabel(user)
+    showAuthMessage(isDemo ? 'sn 체험 계정으로 입장했어요.' : 'Google 로그인되었습니다.')
   } else if (!firebaseConfigured) {
     showAuthMessage(`Firebase 환경 변수 설정이 필요합니다: ${missingFirebaseConfig.join(', ')}`, true)
   } else {
     headerBadges.innerHTML = ''
     authUser.textContent = ''
   }
-  document.querySelectorAll('.google-login').forEach(button => {
-    button.disabled = !firebaseConfigured
-    if (!firebaseConfigured) button.title = '.env에 Firebase 설정값을 입력한 뒤 개발 서버를 다시 시작해 주세요.'
-  })
+}
+
+async function enterAsDemo() {
+  if (!auth || !authKnown || !classFeatures?.showTestAccountLogin || authBusy || auth.currentUser) return
+  setAuthBusy(true)
+  showAuthMessage('발표용 계정을 준비하고 있어요.')
+  try {
+    const { user } = await signInAnonymously(auth)
+    await finishRoleEntry(user, 'student')
+  } catch (error) {
+    const messages = {
+      'auth/operation-not-allowed': 'Firebase 인증 설정에서 익명 로그인을 사용 설정해 주세요.',
+      'auth/network-request-failed': '연결을 확인한 뒤 다시 시도해 주세요.',
+      'auth/too-many-requests': '요청이 많아요. 잠시 후 다시 시도해 주세요.',
+    }
+    showAuthMessage(messages[error.code] || '발표용 계정에 연결하지 못했어요. 다시 시도해 주세요.', true)
+  } finally {
+    setAuthBusy(false)
+  }
 }
 
 async function handleGoogleSignIn() {
   if (!auth || !googleProvider) return
-  authButton.disabled = true
-  document.querySelectorAll('.google-login').forEach(button => { button.disabled = true })
+  setAuthBusy(true)
   showAuthMessage('Google 로그인 창을 여는 중이에요.')
   try {
     googleProvider.setCustomParameters({ prompt: 'select_account' })
@@ -226,23 +263,42 @@ async function handleGoogleSignIn() {
     return credential.user
   } catch (error) {
     pendingRole = null
-    console.error('Google sign-in failed:', error)
+    console.error('Google sign-in failed:', error?.code)
     const messages = {
       'auth/popup-closed-by-user': '로그인 창이 닫혔어요. 원하면 다시 시도해 주세요.',
       'auth/popup-blocked': '브라우저에서 팝업이 차단되었어요. 팝업을 허용하고 다시 시도해 주세요.',
-      'auth/unauthorized-domain': 'Firebase Authentication의 승인된 도메인에 현재 주소를 추가해 주세요.',
+      'auth/unauthorized-domain': '현재 접속 주소가 Firebase에서 허용되지 않았어요. Firebase Console > Authentication > 설정 > 승인된 도메인에 이 사이트의 호스트를 추가해 주세요.',
+      'auth/operation-not-allowed': 'Firebase Console에서 Google 로그인 제공자를 사용 설정해 주세요.',
+      'auth/invalid-api-key': 'Firebase API 키 설정을 확인해 주세요.',
+      'auth/operation-not-supported-in-this-environment': '현재 브라우저 환경에서 팝업 로그인을 지원하지 않아요. 다시 로그인해 리디렉션 방식으로 진행해 주세요.',
+      'auth/network-request-failed': '네트워크 연결이 불안정해 Google 로그인을 완료하지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
+      'auth/timeout': 'Google 로그인 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.',
+      'auth/internal-error': 'Firebase 인증 설정에서 문제가 발생했어요. Google 제공자 설정과 OAuth 승인 도메인을 확인해 주세요.',
       'auth/cancelled-popup-request': '로그인 요청이 취소되었어요.',
     }
-    showAuthMessage(messages[error.code] || 'Google 로그인에 실패했어요. Firebase 설정과 로그인 제공자 상태를 확인해 주세요.', true)
+    if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
+      try {
+        showAuthMessage('팝업을 열 수 없어 Google 로그인 페이지로 이동할게요.')
+        try { sessionStorage.setItem('google-sign-in-role', pendingRole || 'student') } catch {}
+        await signInWithRedirect(auth, googleProvider)
+        return
+      } catch (redirectError) {
+        try { sessionStorage.removeItem('google-sign-in-role') } catch {}
+        console.error('Google redirect sign-in failed:', redirectError?.code)
+        showAuthMessage(messages[redirectError.code] || 'Google 로그인 페이지로 이동하지 못했어요. 네트워크와 Firebase 설정을 확인해 주세요.', true)
+      }
+    } else {
+      showAuthMessage(messages[error.code] || 'Google 로그인에 실패했어요. 네트워크, Google 로그인 제공자, 승인 도메인 설정을 확인해 주세요.', true)
+    }
   } finally {
-    authButton.disabled = false
-    document.querySelectorAll('.google-login').forEach(button => { button.disabled = false })
+    setAuthBusy(false)
   }
 }
 
 authButton.addEventListener('click', async () => {
+  if (!auth || authBusy) return
   if (auth.currentUser) {
-    authButton.disabled = true
+    setAuthBusy(true)
     try {
       await signOut(auth)
       showAuthMessage('로그아웃했습니다.')
@@ -250,21 +306,27 @@ authButton.addEventListener('click', async () => {
       console.error('Sign-out failed:', error)
       showAuthMessage('로그아웃하지 못했어요. 다시 시도해 주세요.', true)
     } finally {
-      authButton.disabled = false
+      setAuthBusy(false)
     }
   } else {
     await enterAsStudent()
   }
 })
 
-document.querySelectorAll('.google-login').forEach(button => button.addEventListener('click', enterAsStudent))
+function applyClassFeatures(features) {
+  classFeatures = features
+  renderFeatureAccess(auth?.currentUser)
+}
+
+watchClassFeatures(applyClassFeatures, () => applyClassFeatures(null))
 
 if (auth) {
   onAuthStateChanged(auth, async user => {
     renderUser(user)
-    const role = pendingRole
+    const role = pendingRole || (user ? (() => { try { return sessionStorage.getItem('google-sign-in-role') } catch { return null } })() : null)
     if (!user || !role) return
     pendingRole = null
+    try { sessionStorage.removeItem('google-sign-in-role') } catch {}
     await finishRoleEntry(user, role)
   }, error => {
     console.error('Firebase auth state failed:', error)

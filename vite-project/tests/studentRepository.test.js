@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { SourceTextModule, SyntheticModule } from 'node:vm'
+import { studentBadgeIds } from '../src/badges.js'
+import { DEMO_LABEL } from '../src/accountIdentity.js'
+import * as activityDrawing from '../src/activityDrawing.js'
 
 const source = await readFile(new URL('../src/studentRepository.js', import.meta.url), 'utf8')
 const user = { uid: 'student-a', email: 'student@example.test', displayName: 'Student', photoURL: null, accessToken: 'never-save-this' }
@@ -12,18 +15,27 @@ const activity = {
   clientCreatedAt: '2026-11-24T01:00:00Z',
 }
 
-async function repository({ uploadError, writeError, urlError, afterUpload } = {}) {
+async function repository({ uploadError, writeError, urlError, afterUpload, withStorage = true, stored = {} } = {}) {
   const calls = []
-  const config = { auth: { currentUser: user }, db: {}, storage: {} }
+  const config = { auth: { currentUser: user }, db: {}, isDemoUser: value => value?.isAnonymous || value?.uid === 'sn-fixture', storage: withStorage ? {} : null }
   const firestore = {
     collection: (_db, name) => name,
     doc: (_db, name, id) => `${name}/${id}`,
+    getDoc: async path => ({ data: () => stored[path] }),
+    getDocs: async () => ({ docs: [] }),
     serverTimestamp: () => 'SERVER_TIMESTAMP',
     setDoc: async (path, data) => { calls.push({ type: 'write', path, data }); if (writeError) throw writeError },
+    runTransaction: async (_, run) => {
+      const writes = []
+      const result = await run({ get: firestore.getDoc, set: (...args) => writes.push(args) })
+      for (const args of writes) await firestore.setDoc(...args)
+      return result
+    },
     where: (...args) => args,
     query: (...args) => args,
     onSnapshot: (query, options, next, error) => {
-      calls.push({ type: 'listen', query, options, next, error })
+      const listener = typeof options === 'function' ? { next: options, error: next } : { options, next, error }
+      calls.push({ type: 'listen', query, ...listener })
       return () => calls.push({ type: 'unsubscribe' })
     },
   }
@@ -38,13 +50,17 @@ async function repository({ uploadError, writeError, urlError, afterUpload } = {
         complete()
       } }
     },
+    deleteObject: async path => { calls.push({ type: 'delete-image', path }) },
     getDownloadURL: async path => {
       calls.push({ type: 'url', path })
       if (urlError) throw urlError
       return 'https://example.test/drawing.png'
     },
   }
-  const dependencies = { 'firebase/firestore': firestore, 'firebase/storage': storage, './firebaseConfig.js': config }
+  const dependencies = {
+    'firebase/firestore': firestore, 'firebase/storage': storage, './firebaseConfig.js': config,
+    './badges.js': { studentBadgeIds }, './accountIdentity.js': { DEMO_LABEL }, './activityDrawing.js': activityDrawing,
+  }
   const module = new SourceTextModule(source)
   await module.link(name => new SyntheticModule(Object.keys(dependencies[name]), function () {
     Object.entries(dependencies[name]).forEach(([key, value]) => this.setExport(key, value))
@@ -52,6 +68,24 @@ async function repository({ uploadError, writeError, urlError, afterUpload } = {
   await module.evaluate()
   return { api: module.namespace, calls, config }
 }
+
+test('class board combines directory entries and badges until the board stops watching', async () => {
+  const { api, calls } = await repository()
+  const updates = []
+  const errors = []
+  const stop = api.watchClassBadgeBoard(user, entries => updates.push(entries), error => errors.push(error))
+  const [directory, badges] = calls
+  assert.deepEqual([directory.query, badges.query], [['classDirectory', ['publicRoster', '==', true]], 'badges'])
+  directory.next({ docs: [{ id: user.uid, data: () => ({ displayName: '학생', studentNumber: 1 }) }] })
+  assert.deepEqual(updates, [])
+  badges.next({ docs: [{ id: user.uid, data: () => ({ badgeIds: ['heart-poet'] }) }] })
+  assert.equal(updates[0][0].studentNumber, 1)
+  assert.deepEqual(updates[0][0].badgeIds, ['seedling-poet', 'heart-poet'])
+  stop()
+  badges.error(new Error('A late snapshot error'))
+  assert.deepEqual(errors, [])
+  assert.equal(calls.filter(call => call.type === 'unsubscribe').length, 2)
+})
 
 test('activity uploads PNG before writing its URL, contents and user snapshot', async () => {
   const { api, calls } = await repository()
@@ -66,8 +100,9 @@ test('activity uploads PNG before writing its URL, contents and user snapshot', 
   assert.equal(record.drawing.width, 1000)
   assert.equal(record.createdAt, 'SERVER_TIMESTAMP')
   assert.equal(record.uid, user.uid)
-  assert.equal(record.email, user.email)
-  assert.equal(record.displayName, user.displayName)
+  assert.equal(Object.hasOwn(record, 'email'), false)
+  assert.equal(Object.hasOwn(record, 'displayName'), false)
+  assert.equal(Object.hasOwn(record, 'isDemo'), false)
   assert.deepEqual(record.fields, activity.fields)
   assert.deepEqual(record.conversation, [{ role: 'user', text: 'Hello' }])
   assert.equal(JSON.stringify(record).includes('never-save-this'), false)
@@ -79,6 +114,69 @@ test('activity without a drawing saves text without a Storage request', async ()
   const record = await api.saveActivity(activity)
   assert.deepEqual(calls.map(call => call.type), ['write'])
   assert.equal(record.drawing, null)
+})
+
+test('poem text, date, and conversation can be saved when drawing storage is unavailable', async () => {
+  const { api, calls } = await repository({ withStorage: false })
+  const poem = {
+    ...activity, category: 'poem', categoryLabel: '시모음', mode: 'creation', type: 'original',
+    activityDate: '2026-12-08',
+    fields: { title: '창문', body: '  첫 행\n둘째 행\n\n  둘째 연', senseVisible: '노란 불빛' },
+  }
+  await assert.rejects(api.saveActivity({ ...poem, drawing: { blob: new Blob(), width: 1, height: 1 } }), {
+    code: 'storage/no-default-bucket',
+  })
+  assert.equal(calls.length, 0)
+
+  const record = await api.saveActivity(poem)
+  assert.deepEqual(calls.map(call => [call.type, call.path]), [['write', 'studentActivities/draft-1']])
+  assert.deepEqual(record.fields, poem.fields)
+  assert.deepEqual(record.conversation, [{ role: 'user', text: 'Hello' }])
+  assert.equal(record.uid, user.uid)
+  assert.equal(record.activityDate, poem.activityDate)
+  assert.equal(record.mode, 'creation')
+  assert.equal(record.drawing, null)
+})
+
+test('anonymous presentation accounts save marked records and skip class resources', async () => {
+  const { api, calls, config } = await repository()
+  const demo = { uid: 'demo-visitor', isAnonymous: true }
+  config.auth.currentUser = demo
+  await api.ensureStudentProfile(demo)
+  await assert.rejects(api.saveStudentNumber(demo, 1), { code: 'app/demo-account' })
+  let badge
+  api.watchMyBadge(demo, value => { badge = value })()
+  assert.equal(badge, null)
+  assert.equal(calls.length, 0)
+
+  const poem = await api.saveActivity({ ...activity, user: demo, category: 'poem', categoryLabel: '시모음' })
+  const wage = await api.saveWageEntry({ id: 'demo-wage', user: demo, clientCreatedAt: activity.clientCreatedAt,
+    fields: { week: '1', date: '2026-12-08', activity: '체험', amount: '1', unit: 'points', reflection: '' } })
+  for (const record of [poem, wage]) {
+    assert.equal(record.uid, demo.uid)
+    assert.equal(record.testId, 'sn')
+    assert.equal(record.isDemo, true)
+    assert.equal(Object.hasOwn(record, 'email'), false)
+  }
+  assert.deepEqual(calls.map(call => call.path), ['studentActivities/draft-1', 'wageEntries/demo-wage'])
+})
+
+test('profile refresh removes legacy contact details and preserves the saved attendance number', async () => {
+  const path = 'users/student-a'
+  const { api, calls } = await repository({ stored: { [path]: { studentNumber: 3, email: 'old@example.test', displayName: 'Old student' } } })
+  await api.ensureStudentProfile(user)
+  assert.deepEqual(calls.map(call => call.data), [
+    { uid: user.uid, studentNumber: 3, lastLoginAt: 'SERVER_TIMESTAMP' },
+    { uid: user.uid, studentNumber: 3, publicRoster: true, updatedAt: 'SERVER_TIMESTAMP' },
+  ])
+})
+
+test('a retry preserves an already completed teacher review while keeping prompts in the private record', async () => {
+  const previous = { uid: user.uid, needsReview: false, reviewReason: '', reviewedBy: 'teacher', reviewedAt: 'REVIEWED', createdAt: 'CREATED' }
+  const { api } = await repository({ stored: { 'studentActivities/draft-1': previous } })
+  const result = await api.saveActivity({ ...activity, category: 'poem', needsReview: true, reviewReason: 'Submitted warning' })
+  for (const [key, val] of Object.entries(previous)) assert.equal(result[key], val)
+  assert.deepEqual(result.conversation, [{ role: 'user', text: 'Hello' }])
 })
 
 test('upload or URL failure prevents a partial Firestore record', async () => {

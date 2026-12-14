@@ -14,12 +14,41 @@
     <template id="teacher-dashboard">
       <header class="topbar teacher-topbar">
         <a class="brand" href="/index.html"><span class="brand-mark" aria-hidden="true">보</span><span>인성보감</span></a>
-        <div class="header-actions"><span class="teacher-account"></span><a class="button button-secondary" href="/index.html">홈으로 돌아가기 <span aria-hidden="true">↗</span></a></div>
+        <div class="header-actions"><span class="teacher-account"></span><a class="button button-secondary" href="/sharedBoard.html">나눔 게시판</a><a class="button button-secondary" href="/index.html">홈으로 돌아가기 <span aria-hidden="true">↗</span></a></div>
       </header>
       <main class="teacher-main">
         <section class="teacher-heading">
           <div><p class="eyebrow">TEACHER MONITOR</p><h1>아이들의 하루를<br><span>함께 살펴봐요.</span></h1><p>배움과 마음이 담긴 글, 그림, 한 주의 활동을 모았습니다.</p></div>
           <span class="teacher-heading-flower" aria-hidden="true">✿</span>
+        </section>
+        <section class="class-feature-panel" aria-labelledby="class-feature-heading">
+          <h2 id="class-feature-heading">학급 기능 설정</h2>
+          <div class="class-feature-grid">
+            <label class="class-feature-option">
+              <span>시상 카드에 최근 일기 표시</span>
+              <input type="checkbox" role="switch" name="showRecentDiary" disabled>
+              <span class="class-feature-switch" aria-hidden="true"></span>
+            </label>
+            <label class="class-feature-option">
+              <span>우리 반 뱃지 게시판</span>
+              <input type="checkbox" role="switch" name="showBadgeBoard" disabled>
+              <span class="class-feature-switch" aria-hidden="true"></span>
+            </label>
+            <label class="class-feature-option">
+              <span>발표용 테스트 계정 입장</span>
+              <input type="checkbox" role="switch" name="showTestAccountLogin" disabled>
+              <span class="class-feature-switch" aria-hidden="true"></span>
+            </label>
+            <label class="class-feature-option">
+              <span>책책이와 시상 모으기</span>
+              <input type="checkbox" role="switch" name="enablePoemHelper" disabled>
+              <span class="class-feature-switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="class-feature-feedback">
+            <p id="class-feature-status" class="save-status" role="status"></p>
+            <button id="class-feature-retry" type="button" class="link-button" hidden>다시 불러오기</button>
+          </div>
         </section>
         <section class="monitor-stats" aria-label="전체 기록 현황">
           <div><span>전체 기록</span><strong id="stat-total">0</strong></div>
@@ -31,9 +60,9 @@
           <label><span>시작 날짜</span><input id="filter-from" name="from" type="date"></label>
           <label><span>마지막 날짜</span><input id="filter-to" name="to" type="date"></label>
           <label><span>카테고리</span><select id="filter-category" name="category">
-            <option value="">전체</option><option value="character">인성보감</option><option value="diary">일기</option><option value="poem">시모음</option><option value="review">복습공책</option><option value="wage">주급기입장</option>
+            <option value="">전체</option><option value="character">인성보감</option><option value="diary">일기</option><option value="poem">시모음</option><option value="anthology">문집 수록 대상</option><option value="review">복습공책</option><option value="wage">주급기입장</option>
           </select></label>
-          <label class="student-search"><span>학생 이름 / 이메일</span><input id="filter-student" name="student" type="search" placeholder="이름 또는 이메일 검색" autocomplete="off"></label>
+          <label class="student-search"><span>학생 번호 · 코드</span><input id="filter-student" name="student" type="search" placeholder="출석번호, 학생 코드 또는 sn" autocomplete="off"></label>
           <button type="button" class="button button-secondary" data-action="reset-filters">초기화</button>
         </form>
         <p class="monitor-date-note">날짜는 한국 시간을 기준으로 표시합니다. 시 기록은 학생이 선택한 활동 날짜로 검색됩니다.</p>

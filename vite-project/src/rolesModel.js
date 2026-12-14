@@ -1,3 +1,5 @@
+import { studentLabel } from './accountIdentity.js'
+
 export const CLASS_CAPACITY = 25
 export const ROLE_FIELDS = {
   universal: '만능이', measure: '측정·계산', inflation: '물가·인플레이션', budget: '예산·단가', words: '기록·어휘',
@@ -14,17 +16,14 @@ export function roleStudentChoices(user, profiles, wages) {
   const registered = new Set(profiles.map(profile => profile.uid))
   const accounts = new Map()
   for (const person of [...wages, user]) {
-    if (!person?.uid || registered.has(person.uid)) continue
-    const previous = accounts.get(person.uid)
-    const email = person.email || previous?.email || ''
+    if (!person?.uid || person.isDemo || person.isAnonymous || registered.has(person.uid)) continue
     accounts.set(person.uid, {
       uid: person.uid,
-      displayName: person.displayName || previous?.displayName || email.split('@')[0] || (person.uid === user?.uid ? '현재 로그인한 계정' : '이름 미등록 학생'),
-      email,
+      displayName: studentLabel(person),
       isSelf: person.uid === user?.uid,
     })
   }
-  return [...accounts.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko-KR') || a.email.localeCompare(b.email))
+  return [...accounts.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko-KR'))
 }
 
 export function normalizeCharacter(value = {}) {
@@ -38,8 +37,6 @@ export function normalizeCharacter(value = {}) {
 export function validateRoleProfile(uid, input) {
   const fail = message => { throw Object.assign(new Error(message), { code: 'roles/invalid-profile' }) }
   if (typeof uid !== 'string' || !uid.trim() || uid.length > 128 || /[/\u0000-\u001f]/.test(uid)) fail('학생 계정을 선택해 주세요.')
-  const displayName = String(input.displayName || '').trim()
-  if (!displayName || displayName.length > 40) fail('학생 이름은 1~40자로 적어 주세요.')
   if (!Array.isArray(input.roles) || input.roles.length < 1 || input.roles.length > 2) fail('역할은 1개 또는 2개만 등록할 수 있어요.')
   const roles = input.roles.map(role => ({ name: String(role.name || '').trim(), field: role.field }))
   if (roles.some(role => !role.name || role.name.length > 40 || !Object.hasOwn(ROLE_FIELDS, role.field))) fail('역할 이름과 분야를 확인해 주세요.')
@@ -47,7 +44,7 @@ export function validateRoleProfile(uid, input) {
   const guide = String(input.guide || '').trim()
   const connectionMemo = String(input.connectionMemo || '').trim()
   if (guide.length > 3000 || connectionMemo.length > 2000) fail('설명서는 3,000자, 연결 메모는 2,000자 이내로 적어 주세요.')
-  return { uid, displayName, roles, character: normalizeCharacter(input.character), guide, connectionMemo }
+  return { uid, roles, character: normalizeCharacter(input.character), guide, connectionMemo }
 }
 
 export function roleStats(profiles) {
@@ -63,9 +60,9 @@ export function filterRoleProfiles(profiles, { field = '', count = '', search = 
   return profiles.filter(profile => {
     if (field && !profile.roles.some(role => role.field === field)) return false
     if (count && profile.roles.length !== Number(count)) return false
-    const text = [profile.displayName, ...profile.roles.flatMap(role => [role.name, ROLE_FIELDS[role.field]]), profile.guide, profile.connectionMemo].join(' ').normalize('NFKC').toLocaleLowerCase('ko-KR')
+    const text = [studentLabel(profile), ...profile.roles.flatMap(role => [role.name, ROLE_FIELDS[role.field]]), profile.guide, profile.connectionMemo].join(' ').normalize('NFKC').toLocaleLowerCase('ko-KR')
     return terms.every(term => text.includes(term))
-  }).sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko-KR') || a.uid.localeCompare(b.uid))
+  }).sort((a, b) => studentLabel(a).localeCompare(studentLabel(b), 'ko-KR') || a.uid.localeCompare(b.uid))
 }
 
 export function summarizeWages(records) {

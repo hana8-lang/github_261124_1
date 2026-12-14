@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { SourceTextModule, SyntheticModule } from 'node:vm'
+import * as badges from '../src/badges.js'
+import * as identity from '../src/accountIdentity.js'
+import * as activityDrawing from '../src/activityDrawing.js'
+import * as poemRankings from '../src/poemRankings.js'
 
 const source = await readFile(new URL('../src/teacherRepository.js', import.meta.url), 'utf8')
 const teacher = { uid: 'teacher-admin' }
@@ -9,17 +13,29 @@ const student = { uid: 'student-a' }
 const currentRecord = { uid: student.uid, category: 'diary', fields: { title: 'Today' }, drawing: { storagePath: 'students/student-a/activities/activity-1/drawing.png' } }
 const card = { collectionName: 'studentActivities', id: 'activity-1', drawing: { storagePath: 'untrusted-card-path' } }
 
-async function repository({ current = currentRecord, imageError, documentError, afterImage, signedIn = teacher, exists = true } = {}) {
+async function repository({ current = currentRecord, imageError, documentError, afterImage, signedIn = teacher, exists = true, withStorage = true } = {}) {
   const calls = []
   const listeners = []
-  const config = { auth: { currentUser: signedIn }, db: {}, storage: {}, isAdminUser: user => user?.uid === teacher.uid }
+  const config = {
+    auth: { currentUser: signedIn }, db: {}, storage: withStorage ? {} : null,
+    isAdminUser: user => user?.uid === teacher.uid, isDemoUser: user => Boolean(user?.isAnonymous),
+  }
   const dependencies = {
     './firebaseConfig.js': config,
+    './badges.js': badges,
+    './accountIdentity.js': identity,
+    './activityDrawing.js': activityDrawing,
+    './poemRankings.js': poemRankings,
     'firebase/firestore': {
       collection: (_db, name) => name,
       doc: (_db, name, id) => `${name}/${id}`,
       getDocFromServer: async path => { calls.push(['read', path]); return { exists: () => exists, data: () => current } },
+      getDocsFromServer: async () => ({ docs: [] }),
+      runTransaction: async () => {},
       deleteDoc: async path => { calls.push(['document', path]); if (documentError) throw documentError },
+      serverTimestamp: () => 'SERVER_TIMESTAMP',
+      setDoc: async () => {},
+      updateDoc: async () => {},
       onSnapshot: (name, options, next, error) => {
         listeners.push({ name, options, next, error })
         return () => calls.push(['unsubscribe', name])
@@ -67,12 +83,15 @@ test('normalization uses Korean dates, wage activity dates, and trusted document
 test('date, category and student filters compose and sort newest first', async () => {
   const { api } = await repository()
   const records = [
-    api.normalizeRecord('studentActivities', 'a', { category: 'diary', displayName: 'Alice', email: 'Alice@School.test', clientCreatedAt: '2026-11-23T01:00:00Z' }),
-    api.normalizeRecord('studentActivities', 'b', { category: 'poem', displayName: 'Bob', email: 'bob@school.test', clientCreatedAt: '2026-11-24T01:00:00Z' }),
-    api.normalizeRecord('wageEntries', 'c', { displayName: 'Alice', email: 'alice@school.test', date: '2026-11-24', clientCreatedAt: '2026-11-24T02:00:00Z' }),
+    api.normalizeRecord('studentActivities', 'a', { uid: 'pupil-a', category: 'diary', displayName: 'Alice', email: 'Alice@School.test', clientCreatedAt: '2026-11-23T01:00:00Z' }),
+    api.normalizeRecord('studentActivities', 'b', { uid: 'sn-fixture', isDemo: true, category: 'poem', clientCreatedAt: '2026-11-24T01:00:00Z' }),
+    api.normalizeRecord('wageEntries', 'c', { uid: 'pupil-a', displayName: 'Alice', email: 'alice@school.test', date: '2026-11-24', clientCreatedAt: '2026-11-24T02:00:00Z' }),
   ]
+  assert.equal(Object.hasOwn(records[0], 'displayName'), false)
+  assert.equal(Object.hasOwn(records[0], 'email'), false)
   assert.deepEqual(api.filterTeacherRecords(records).map(r => r.id), ['c', 'b', 'a'])
-  assert.deepEqual(api.filterTeacherRecords(records, { category: 'diary', student: 'ALICE school', from: '2026-11-23', to: '2026-11-23' }).map(r => r.id), ['a'])
+  assert.deepEqual(api.filterTeacherRecords(records, { category: 'diary', student: '3번', studentNumbers: new Map([['pupil-a', 3]]), from: '2026-11-23', to: '2026-11-23' }).map(r => r.id), ['a'])
+  assert.deepEqual(api.filterTeacherRecords(records, { student: 'sn' }).map(r => r.id), ['b'])
   assert.equal(api.filterTeacherRecords(records, { from: '2026-11-25' }).length, 0)
   assert.deepEqual(api.filterTeacherRecords(records, { category: 'wage' }).map(r => r.id), ['c'])
 })
@@ -122,7 +141,9 @@ test('missing images are tolerated on retry and partial failures are reported', 
 })
 
 test('text-only activities and wage entries do not delete Storage objects', async () => {
-  const text = await repository({ current: { ...currentRecord, drawing: null } })
+  const text = await repository({ current: { ...currentRecord, drawing: null }, withStorage: false })
+  text.api.watchTeacherRecords(teacher, () => {})
+  assert.deepEqual(text.listeners.map(listener => listener.name), ['studentActivities', 'wageEntries'])
   await text.api.deleteTeacherRecord(teacher, card)
   assert.deepEqual(text.calls.map(call => call[0]), ['read', 'document'])
   const wage = await repository({ current: { uid: student.uid, drawing: currentRecord.drawing } })

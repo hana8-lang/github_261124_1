@@ -6,6 +6,9 @@ export const BADGE_CATALOG = [
   { id: 'oxford', name: '옥스퍼드', desc: '새로운 배움과 탐구를 응원하는 뱃지예요.', accentColor: '#786c91', iconType: 'cap', isDefault: false },
   { id: 'stanford', name: '스탠퍼드', desc: '따뜻한 용기와 도전을 응원하는 뱃지예요.', accentColor: '#ad665a', iconType: 'crown', isDefault: false },
   { id: 'harvard', name: '하버드', desc: '멋진 배움과 성장을 응원하는 뱃지예요.', accentColor: '#a64f59', iconType: 'star', isDefault: false },
+  { id: 'seoul-national-university', name: '서울대', desc: '꾸준한 배움과 성장을 응원하는 뱃지예요.', accentColor: '#8b3d48', iconType: 'cap', isDefault: false },
+  { id: 'prestigious-university', name: '명문대', desc: '큰 꿈을 향해 노력하는 마음을 응원하는 뱃지예요.', accentColor: '#8b7652', iconType: 'laurel', isDefault: false },
+  { id: 'greeting-award', name: '인사상', desc: '복도나 학교에서 다른 선생님께 인사를 잘해 칭찬을 받았을 때 교사가 수여하는 특별 칭찬 뱃지예요.', accentColor: '#71866a', iconType: 'heart', isDefault: false, isTeacherAward: true },
   { id: 'jungpyeong-elementary', name: '중평초', desc: '우리 학교의 배움과 우정을 기념하는 뱃지예요.', accentColor: '#71866a', iconType: 'shield', isDefault: false },
 ]
 

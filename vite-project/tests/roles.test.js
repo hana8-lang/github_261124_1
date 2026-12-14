@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { SourceTextModule, SyntheticModule } from 'node:vm'
 import * as model from '../src/rolesModel.js'
+import { studentCode } from '../src/accountIdentity.js'
 
 const user = { uid: 'student-a' }
 const teacher = { uid: 'teacher' }
@@ -10,8 +11,8 @@ const input = { displayName: 'Alice', roles: [{ name: 'Recorder', field: 'words'
 const profile = uid => model.validateRoleProfile(uid, { ...input, displayName: uid })
 const source = await readFile(new URL('../src/rolesRepository.js', import.meta.url), 'utf8')
 
-async function repository({ signedIn = user, profiles = {}, afterRead } = {}) {
-  const config = { auth: { currentUser: signedIn }, db: {}, isAdminUser: value => value?.uid === teacher.uid }
+async function repository({ signedIn = user, profiles = {}, schemaVersion = 2, afterRead } = {}) {
+  const config = { auth: { currentUser: signedIn }, db: {}, isAdminUser: value => value?.uid === teacher.uid, isDemoUser: value => Boolean(value?.isAnonymous) }
   const calls = []
   const listeners = []
   const firestore = {
@@ -22,7 +23,7 @@ async function repository({ signedIn = user, profiles = {}, afterRead } = {}) {
     serverTimestamp: () => 'SERVER_TIMESTAMP',
     onSnapshot: (path, options, next, error) => { listeners.push({ path, options, next, error }); return () => {} },
     runTransaction: async (_db, callback) => callback({
-      get: async path => { calls.push(['get', path]); afterRead?.(config); return { data: () => ({ profiles }) } },
+      get: async path => { calls.push(['get', path]); afterRead?.(config); return { data: () => ({ profiles, schemaVersion }) } },
       set: (path, data) => calls.push(['set', path, data]),
     }),
   }
@@ -51,16 +52,18 @@ test('stats count students, role assignments and double roles separately', () =>
   assert.equal(model.roleStats([]).roles, 0)
 })
 
-test('student choices use names and emails, omit registered accounts and deduplicate wages', () => {
+test('student choices use codes, omit registered and sn accounts, and deduplicate wages', () => {
   const choices = model.roleStudentChoices({ uid: teacher.uid, displayName: 'Teacher', email: 'teacher@example.test' }, [profile('already')], [
     { uid: 'student-b', displayName: 'Bob', email: 'bob@example.test' },
     { uid: 'student-b', displayName: 'Bob' },
     { uid: 'already', displayName: 'Registered' },
     { uid: 'student-c', displayName: 'Chris', email: 'chris@example.test' },
+    { uid: 'sn-fixture', isDemo: true },
   ])
-  assert.deepEqual(choices.map(person => person.uid), ['student-b', 'student-c', teacher.uid])
-  assert.equal(choices[0].email, 'bob@example.test')
-  assert.equal(choices.at(-1).isSelf, true)
+  assert.deepEqual(choices.map(person => person.uid).sort(), ['student-b', 'student-c', teacher.uid])
+  assert.equal(choices.some(person => Object.hasOwn(person, 'email')), false)
+  assert.match(choices.find(person => person.uid === 'student-b').displayName, new RegExp(studentCode('student-b')))
+  assert.equal(choices.find(person => person.uid === teacher.uid).isSelf, true)
 })
 
 test('unnamed accounts never fall back to displaying the UID', () => {
@@ -74,7 +77,7 @@ test('unnamed accounts never fall back to displaying the UID', () => {
 test('field, role count and text filters compose across both roles and writing', () => {
   const a = profile('Alice')
   const b = { ...profile('Bob'), roles: [...input.roles, { name: 'Budget keeper', field: 'budget' }], guide: 'Circle costs' }
-  assert.deepEqual(model.filterRoleProfiles([a, b], { field: 'budget', count: '2', search: 'BOB circle' }).map(p => p.uid), ['Bob'])
+  assert.deepEqual(model.filterRoleProfiles([a, b], { field: 'budget', count: '2', search: `${studentCode('Bob')} circle` }).map(p => p.uid), ['Bob'])
   assert.equal(model.filterRoleProfiles([a, b], { count: '1' }).length, 1)
   assert.equal(model.filterRoleProfiles([a, b], { search: 'unknown' }).length, 0)
 })
@@ -110,10 +113,19 @@ test('saving uses an atomic board update and preserves other students', async ()
   await api.saveRoleProfile(user, user.uid, input)
   assert.equal(calls[0][1], 'classRoleBoards/main')
   const data = calls[1][2]
+  assert.equal(data.schemaVersion, 2)
   assert.deepEqual(data.profiles['student-b'], existing)
   assert.equal(data.profiles[user.uid].roles.length, 1)
   assert.equal(data.updatedUid, user.uid)
   assert.equal(data.updatedAt, 'SERVER_TIMESTAMP')
+})
+
+test('a teacher sanitizes legacy role cards without copying their names or changing role contents', async () => {
+  const legacy = { ...profile(user.uid), displayName: 'Private name', updatedAt: 'ORIGINAL' }
+  const { api, calls } = await repository({ signedIn: teacher, schemaVersion: 1, profiles: { [user.uid]: legacy } })
+  await api.sanitizeLegacyRoleBoard(teacher)
+  assert.deepEqual(calls[1][2].profiles[user.uid], { ...profile(user.uid), updatedAt: 'ORIGINAL' })
+  assert.equal(calls[1][2].schemaVersion, 2)
 })
 
 test('capacity blocks a twenty-sixth student but allows an existing card update', async () => {
