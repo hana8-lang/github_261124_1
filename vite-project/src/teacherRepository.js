@@ -3,7 +3,6 @@ import { deleteObject, ref } from 'firebase/storage'
 import { auth, db, isAdminUser, isDemoUser, storage } from './firebaseConfig.js'
 import { studentCode, studentLabel } from './accountIdentity.js'
 import { activityDrawingUrl, ownedActivityDrawingPath } from './activityDrawing.js'
-import { activityDrawingUrl } from './activityDrawing.js'
 import { assignPoemRank, isOriginalPoem, rankingForPoem, readPoemRankings } from './poemRankings.js'
 import { badgeById, defaultBadgeId, studentBadgeIds } from './badges.js'
 
