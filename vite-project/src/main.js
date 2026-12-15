@@ -65,8 +65,8 @@ function shell(content) {
   stopBadgeListener()
   const studentName = isDemoUser(state.user) ? `${DEMO_STUDENT_NAME} · 발표용` : studentLabel(state.user)
   app.innerHTML = `<header class="topbar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">보</span><span>인성보감</span></a><nav class="student-nav">${state.user ? `<span class="student-user">${safe(studentName)}</span>` : ''}<a href="/">처음 화면</a>${state.user ? '<a href="/sharedBoard.html">나눔 게시판</a><a href="/anthology.html">우리 반 시집</a><button type="button" class="text-nav" data-action="wage">주급기입장 <span aria-hidden="true">→</span></button>' : ''}</nav></header><main class="student-main">${content}</main><footer><span>인성보감</span><span>오늘의 배움과 마음을 기록해요</span></footer>`
-  if (state.user && state.view === 'choose') {
-    const intro = app.querySelector('.student-intro')
+  if (state.user && ['choose', 'poem-choice'].includes(state.view)) {
+    const intro = app.querySelector('.student-intro') || app.querySelector('.student-main')
     if (intro) intro.insertAdjacentHTML('afterbegin', `<div class="writer-quiz-entry"><button type="button" class="writer-quiz-launch" data-action="writer-quiz-open">나는 어떤 시인일까?</button>${WRITER_RESULTS[state.writerType] ? `<span class="writer-quiz-nickname">${safe(WRITER_RESULTS[state.writerType].nickname)}</span>` : ''}</div>`)
     if (state.writerQuizOpen) app.querySelector('.student-main')?.insertAdjacentHTML('afterbegin', renderWriterQuiz())
   }
@@ -1327,7 +1327,7 @@ app.addEventListener('click', async event => {
   const categoryButton = event.target.closest('[data-category]')
   if (categoryButton) { state.category = categoryButton.dataset.category; render(); return }
   const writerAnswer = event.target.closest('[data-writer-answer]')
-  if (writerAnswer && state.view === 'choose' && state.writerQuizOpen) {
+  if (writerAnswer && ['choose', 'poem-choice'].includes(state.view) && state.writerQuizOpen) {
     state.writerQuizAnswers.push(writerAnswer.dataset.writerAnswer)
     state.writerQuizQuestion += 1
     if (state.writerQuizQuestion >= WRITER_QUESTIONS.length) {
@@ -1341,7 +1341,7 @@ app.addEventListener('click', async event => {
         try { await saveWriterType(user, state.writerType) }
         catch (error) { state.writerQuizError = firebaseErrorMessage(error) }
         finally { state.writerQuizSaving = false }
-        if (state.user?.uid === user.uid && state.session === session && state.view === 'choose' && state.writerQuizOpen) render()
+        if (state.user?.uid === user.uid && state.session === session && ['choose', 'poem-choice'].includes(state.view) && state.writerQuizOpen) render()
       }
     } else render()
     return
@@ -1384,7 +1384,7 @@ app.addEventListener('click', async event => {
     try { await saveWriterType(user, state.writerType) }
     catch (error) { state.writerQuizError = firebaseErrorMessage(error) }
     finally { state.writerQuizSaving = false }
-    if (state.user?.uid === user.uid && state.session === session && state.view === 'choose' && state.writerQuizOpen) render()
+    if (state.user?.uid === user.uid && state.session === session && ['choose', 'poem-choice'].includes(state.view) && state.writerQuizOpen) render()
     return
   }
   if (action.startsWith('poem-diary-') && !classFeatures?.showRecentDiary) return
