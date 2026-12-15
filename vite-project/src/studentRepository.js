@@ -64,6 +64,7 @@ export async function saveWriterType(user, writerType) {
   requireUser(user)
   if (isDemoUser(user)) throw Object.assign(new Error('체험 계정에서는 유형을 저장할 수 없어요.'), { code: 'app/demo-account' })
   if (!['A', 'B', 'C'].includes(writerType)) throw Object.assign(new Error('시인 유형을 확인해 주세요.'), { code: 'app/invalid-writer-type' })
+  await ensureStudentProfile(user)
   await setDoc(doc(db, 'users', user.uid), { writerType }, { merge: true })
 }
 

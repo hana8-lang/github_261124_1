@@ -61,6 +61,11 @@ service cloud.firestore {
         && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61])
         && (!('writerType' in data) || data.writerType in ['A', 'B', 'C']);
     }
+    function validWriterTypeUpdate(studentUid) {
+      return isClassMember() && request.auth.uid == studentUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['writerType'])
+        && request.resource.data.writerType in ['A', 'B', 'C'];
+    }
     function validClassDirectoryProfile(studentUid) {
       let data = request.resource.data;
       return (isAdmin() || (isClassMember() && request.auth.uid == studentUid))
@@ -86,9 +91,9 @@ service cloud.firestore {
     match /users/{studentUid} {
       allow read: if isAdmin() || (isClassMember() && request.auth.uid == studentUid);
       allow create: if validStudentProfile(studentUid);
-      allow update: if validStudentProfile(studentUid)
+      allow update: if validWriterTypeUpdate(studentUid) || (validStudentProfile(studentUid)
         && (!('studentNumber' in resource.data) || request.resource.data.studentNumber == resource.data.studentNumber)
-        && (!('writerType' in resource.data) || request.resource.data.writerType == resource.data.writerType);
+        && (!('writerType' in resource.data) || request.resource.data.writerType == resource.data.writerType));
       allow delete: if isAdmin();
     }
     // Only the sanitized roster can be queried by classmates. Legacy profiles stay private.

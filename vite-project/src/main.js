@@ -3,10 +3,12 @@ import './badges.css'
 import './poem.css'
 import './poemExplorer.css'
 import './poemRankings.css'
+import './writerQuiz.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, DEMO_STUDENT_NAME, isDemoUser } from './firebaseConfig.js'
 import { studentLabel } from './accountIdentity.js'
-import { ensureStudentProfile, firebaseErrorMessage, saveActivity, saveWageEntry, watchMyActivities, watchMyBadge, watchWageEntries } from './studentRepository.js'
+import { ensureStudentProfile, firebaseErrorMessage, getMyWriterType, saveWriterType, saveActivity, saveWageEntry, watchMyActivities, watchMyBadge, watchWageEntries } from './studentRepository.js'
+import { WRITER_QUESTIONS, WRITER_RESULTS, writerTypeFromAnswers } from './writerType.js'
 import { setupDrawingCanvas } from './drawingCanvas.js'
 import { renderBadge, studentBadgeIds } from './badges.js'
 import { inspectPoemForReview } from './contentReview.js'
@@ -32,6 +34,7 @@ const todayInKorea = () => koreanDate.format(new Date())
 const state = {
   view: 'choose', category: 'character', key: '', messages: [], exchanges: 0, busy: false,
   user: null, authReady: false, session: 0, saving: false,
+  writerType: null, writerQuizOpen: false, writerQuizQuestion: 0, writerQuizAnswers: [], writerQuizSaving: false, writerQuizError: '',
   wages: [], wagesLoading: true, wagesError: '', wagesFromCache: false, wageMessage: '',
   wageDraft: null, wageId: null, wageCreatedAt: null, wageReturnView: 'choose',
   activityDraft: null, activityId: null, activityCreatedAt: null,
@@ -62,6 +65,11 @@ function shell(content) {
   stopBadgeListener()
   const studentName = isDemoUser(state.user) ? `${DEMO_STUDENT_NAME} · 발표용` : studentLabel(state.user)
   app.innerHTML = `<header class="topbar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">보</span><span>인성보감</span></a><nav class="student-nav">${state.user ? `<span class="student-user">${safe(studentName)}</span>` : ''}<a href="/">처음 화면</a>${state.user ? '<a href="/sharedBoard.html">나눔 게시판</a><a href="/anthology.html">우리 반 시집</a><button type="button" class="text-nav" data-action="wage">주급기입장 <span aria-hidden="true">→</span></button>' : ''}</nav></header><main class="student-main">${content}</main><footer><span>인성보감</span><span>오늘의 배움과 마음을 기록해요</span></footer>`
+  if (state.user && state.view === 'choose') {
+    const intro = app.querySelector('.student-intro')
+    if (intro) intro.insertAdjacentHTML('afterbegin', `<div class="writer-quiz-entry"><button type="button" class="writer-quiz-launch" data-action="writer-quiz-open">나는 어떤 시인일까?</button>${WRITER_RESULTS[state.writerType] ? `<span class="writer-quiz-nickname">${safe(WRITER_RESULTS[state.writerType].nickname)}</span>` : ''}</div>`)
+    if (state.writerQuizOpen) app.querySelector('.student-main')?.insertAdjacentHTML('afterbegin', renderWriterQuiz())
+  }
   if (state.user) {
     const userLabel = app.querySelector('.student-user')
     const profile = document.createElement('a')
@@ -86,6 +94,16 @@ function shell(content) {
 
 function renderAuthNotice(message) {
   shell(`<section class="key-card"><p class="eyebrow">MY LEARNING JOURNAL</p><h1>나의 기록을<br><span>안전하게 모아요.</span></h1><p class="editor-hint" role="status">${safe(message)}</p><a class="button button-primary" href="/">처음 화면으로 가기 →</a></section>`)
+}
+
+function renderWriterQuiz() {
+  if (!state.writerQuizOpen) return ''
+  const result = WRITER_RESULTS[state.writerType]
+  const question = WRITER_QUESTIONS[state.writerQuizQuestion]
+  const content = question
+    ? `<p class="eyebrow">${state.writerQuizQuestion + 1} / ${WRITER_QUESTIONS.length}</p><h2 id="writer-quiz-title">${safe(question.question)}</h2><div class="writer-quiz-answers">${question.answers.map(([type, answer]) => `<button type="button" class="writer-quiz-answer" data-writer-answer="${type}">${safe(answer)}</button>`).join('')}</div><button type="button" class="writer-quiz-skip" data-action="writer-quiz-close">건너뛰고 활동 시작하기</button>`
+    : `<p class="eyebrow">오늘의 시인 별명</p><h2 id="writer-quiz-title">${safe(result?.nickname || '')}</h2><p class="writer-quiz-description">${safe(result?.description || '')}</p>${state.writerQuizSaving ? '<p role="status">결과를 저장하고 있어요…</p>' : ''}${state.writerQuizError ? `<p class="writer-quiz-error" role="status">${safe(state.writerQuizError)}</p><button type="button" class="writer-quiz-answer" data-action="writer-quiz-retry">결과 다시 저장하기</button>` : ''}<button type="button" class="button button-primary" data-action="writer-quiz-close">활동 고르기</button>`
+  return `<div class="writer-quiz-backdrop" data-writer-backdrop><section class="writer-quiz-modal" role="dialog" aria-modal="true" aria-labelledby="writer-quiz-title"><button type="button" class="writer-quiz-close" data-action="writer-quiz-close" aria-label="닫기">×</button>${content}</section></div>`
 }
 
 function renderChoose() {
@@ -1305,8 +1323,29 @@ app.addEventListener('click', async event => {
     return
   }
   if (!state.user) return
+  if (event.target.matches('[data-writer-backdrop]')) { state.writerQuizOpen = false; render(); return }
   const categoryButton = event.target.closest('[data-category]')
   if (categoryButton) { state.category = categoryButton.dataset.category; render(); return }
+  const writerAnswer = event.target.closest('[data-writer-answer]')
+  if (writerAnswer && state.view === 'choose' && state.writerQuizOpen) {
+    state.writerQuizAnswers.push(writerAnswer.dataset.writerAnswer)
+    state.writerQuizQuestion += 1
+    if (state.writerQuizQuestion >= WRITER_QUESTIONS.length) {
+      state.writerType = writerTypeFromAnswers(state.writerQuizAnswers)
+      state.writerQuizSaving = !isDemoUser(state.user)
+      state.writerQuizError = ''
+      const user = state.user
+      const session = state.session
+      render()
+      if (!isDemoUser(user)) {
+        try { await saveWriterType(user, state.writerType) }
+        catch (error) { state.writerQuizError = firebaseErrorMessage(error) }
+        finally { state.writerQuizSaving = false }
+        if (state.user?.uid === user.uid && state.session === session && state.view === 'choose' && state.writerQuizOpen) render()
+      }
+    } else render()
+    return
+  }
   const cardButton = event.target.closest('[data-select-card], [data-card-step]')
   if (cardButton && state.view === 'poem-cards') {
     const key = cardButton.dataset.selectCard || cardButton.dataset.seedCard
@@ -1335,6 +1374,19 @@ app.addEventListener('click', async event => {
   const actionButton = event.target.closest('[data-action]')
   if (!actionButton) return
   const action = actionButton.dataset.action
+  if (action === 'writer-quiz-open') {
+    state.writerQuizOpen = true; state.writerQuizQuestion = 0; state.writerQuizAnswers = []; state.writerQuizSaving = false; state.writerQuizError = ''; render(); return
+  }
+  if (action === 'writer-quiz-close') { state.writerQuizOpen = false; render(); return }
+  if (action === 'writer-quiz-retry' && state.writerType && !isDemoUser(state.user)) {
+    const user = state.user; const session = state.session
+    state.writerQuizSaving = true; state.writerQuizError = ''; render()
+    try { await saveWriterType(user, state.writerType) }
+    catch (error) { state.writerQuizError = firebaseErrorMessage(error) }
+    finally { state.writerQuizSaving = false }
+    if (state.user?.uid === user.uid && state.session === session && state.view === 'choose' && state.writerQuizOpen) render()
+    return
+  }
   if (action.startsWith('poem-diary-') && !classFeatures?.showRecentDiary) return
   if (action.startsWith('poem-brainstorm-') && !classFeatures?.enablePoemHelper) return
   if (action === 'choose') { resetActivity(); state.view = 'choose'; render() }
@@ -1616,6 +1668,20 @@ if (auth) {
     stopWageListener()
     state.session += 1
     state.user = user
+    state.writerType = null
+    state.writerQuizOpen = false
+    state.writerQuizQuestion = 0
+    state.writerQuizAnswers = []
+    state.writerQuizSaving = false
+    state.writerQuizError = ''
+    if (user) {
+      const writerSession = state.session
+      getMyWriterType(user).then(writerType => {
+        if (state.user?.uid !== user.uid || state.session !== writerSession) return
+        state.writerType = writerType
+        if (state.view === 'choose') render()
+      }).catch(error => console.error('Writer type lookup failed:', error))
+    }
     if (user) ensureStudentProfile(user).catch(error => console.error('Student profile initialization failed:', error))
     state.saving = false
     state.busy = false
