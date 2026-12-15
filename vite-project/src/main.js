@@ -13,13 +13,14 @@ import { setupDrawingCanvas } from './drawingCanvas.js'
 import { renderBadge, studentBadgeIds } from './badges.js'
 import { inspectPoemForReview } from './contentReview.js'
 import { basicPoemDirection, poemHelperName, poemNotebookFields, poemQuestionGuide, readPoemBrainstormContext } from './poemBrainstorm.js'
-import { watchClassFeatures } from './classFeatures.js'
+import { classFeatureDefaults, watchClassFeatures } from './classFeatures.js'
 import { poemSpaceForScene, poemSpaceLabels } from './poemExplorerThemes.js'
 import { poemCardIllustration } from './poemCardIllustrations.js'
 import { isOriginalPoem, poemRankBadges, rankingForPoem } from './poemRankings.js'
 import { setPoemRank, watchMyPoemRankings } from './poemRankRepository.js'
 import { activityDrawingUrl } from './activityDrawing.js'
 import { preparePoemArtwork } from './poemArtwork.js'
+import { clearLocalDemoSession, createLocalDemoUser, getLocalDemoPoemRanks, isLocalDemoSession, isLocalDemoUser } from './localDemo.js'
 
 const categories = {
   character: { label: '인성보감', icon: '♡', title: '오늘의 배움과 마음 다짐', hint: '오늘 새롭게 배운 것과 내일 실천하고 싶은 마음을 적어봐요.', fields: [['learning', '오늘의 배움', '오늘 새롭게 알게 된 것이나 기억에 남는 배움은 무엇인가요?', 'textarea'], ['promise', '마음 다짐', '내일 내가 해보고 싶은 작은 다짐을 적어봐요.', 'textarea']], art: '오늘의 마음 그림' },
@@ -75,7 +76,7 @@ function shell(content) {
     const profile = document.createElement('a')
     profile.href = '/mypage.html'
     profile.className = 'student-user profile-link'
-    profile.textContent = userLabel.textContent
+    profile.textContent = isLocalDemoUser(state.user) ? createLocalDemoUser().displayName : userLabel.textContent
     const badgeShelf = document.createElement('span')
     badgeShelf.className = 'header-badges'
     profile.append(badgeShelf)
@@ -197,6 +198,12 @@ function openPoemArchive() {
 
 function loadPoemRankings() {
   if (state.poemRanks || state.poemRanksLoading) return
+  if (isLocalDemoUser(state.user)) {
+    state.poemRanks = getLocalDemoPoemRanks() || { first: null, second: null, third: null }
+    state.poemRanksLoading = false
+    if (state.view === 'poem-existing') renderExistingPoems()
+    return
+  }
   stopPoemRankListener()
   const session = state.session
   state.poemRanksLoading = true
@@ -1657,11 +1664,14 @@ function applyClassFeatures(features) {
   }
 }
 
-watchClassFeatures(applyClassFeatures, () => applyClassFeatures(null))
+watchClassFeatures(applyClassFeatures, () => applyClassFeatures(isLocalDemoUser(state.user) ? classFeatureDefaults : null))
 render()
 
 if (auth) {
-  onAuthStateChanged(auth, user => {
+  onAuthStateChanged(auth, firebaseUser => {
+    if (firebaseUser) clearLocalDemoSession()
+    const user = firebaseUser || (isLocalDemoSession() ? createLocalDemoUser() : null)
+    if (isLocalDemoUser(user)) classFeatures = classFeatureDefaults
     const changed = !state.authReady || state.user?.uid !== user?.uid
     state.authReady = true
     if (!changed) { state.user = user; return }
@@ -1705,4 +1715,16 @@ if (auth) {
 } else {
   state.authReady = true
   renderAuthNotice('Firebase 설정을 확인하지 못했어요. 설정 후 다시 접속해 주세요.')
+}
+
+if (!auth && isLocalDemoSession()) {
+  state.authReady = true
+  state.user = createLocalDemoUser()
+  classFeatures = classFeatureDefaults
+  const params = new URLSearchParams(window.location.search)
+  state.category = 'poem'
+  state.view = params.get('view') === 'wage' ? 'wage' : 'poem-choice'
+  resetActivity()
+  render()
+  subscribeToWages()
 }

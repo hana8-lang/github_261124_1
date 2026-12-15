@@ -4,6 +4,7 @@ import { auth, db, isDemoUser, storage } from './firebaseConfig.js'
 import { DEMO_LABEL } from './accountIdentity.js'
 import { studentBadgeIds } from './badges.js'
 import { activityDrawingPath, ownedActivityDrawingPath } from './activityDrawing.js'
+import { getLocalDemoActivities, getLocalDemoWriterType, isLocalDemoUser, saveLocalDemoActivity, saveLocalDemoWriterType } from './localDemo.js'
 
 function requireUser(user) {
   if (!db) throw Object.assign(new Error('Firebase 설정을 확인해 주세요.'), { code: 'app/not-configured' })
@@ -26,6 +27,7 @@ function isClassAttendanceNumber(value) {
 }
 
 export async function getMyStudentNumber(user) {
+  if (isLocalDemoUser(user)) return null
   requireUser(user)
   const [profile, directory] = await Promise.all([
     getDoc(doc(db, 'users', user.uid)),
@@ -36,6 +38,7 @@ export async function getMyStudentNumber(user) {
 }
 
 export async function ensureStudentProfile(user) {
+  if (isLocalDemoUser(user)) return
   requireUser(user)
   if (isDemoUser(user)) return
   await writeStudentProfile(user)
@@ -61,6 +64,7 @@ function writeStudentProfile(user, selectedNumber) {
 }
 
 export async function saveWriterType(user, writerType) {
+  if (isLocalDemoUser(user)) { saveLocalDemoWriterType(writerType); return }
   requireUser(user)
   if (isDemoUser(user)) throw Object.assign(new Error('체험 계정에서는 유형을 저장할 수 없어요.'), { code: 'app/demo-account' })
   if (!['A', 'B', 'C'].includes(writerType)) throw Object.assign(new Error('시인 유형을 확인해 주세요.'), { code: 'app/invalid-writer-type' })
@@ -69,6 +73,7 @@ export async function saveWriterType(user, writerType) {
 }
 
 export async function getMyWriterType(user) {
+  if (isLocalDemoUser(user)) return getLocalDemoWriterType()
   requireUser(user)
   if (isDemoUser(user)) return null
   const snapshot = await getDoc(doc(db, 'users', user.uid))
@@ -101,6 +106,29 @@ export async function saveStudentNumber(user, studentNumber) {
 }
 
 export async function saveActivity({ id, user, category, categoryLabel, mode = '', type = '', activityDate = '', needsReview = false, reviewReason = '', fields, conversation, turns, drawing, editing = false, clientCreatedAt, onProgress = () => {} }) {
+  if (isLocalDemoUser(user)) {
+    let localDrawing = null
+    if (drawing?.blob && typeof FileReader !== 'undefined') {
+      try {
+        const downloadURL = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(drawing.blob)
+        })
+        if (downloadURL) localDrawing = { downloadURL, contentType: 'image/png' }
+      } catch {}
+    }
+    onProgress('이 기기에 임시 저장하고 있어요.')
+    const record = {
+      id, uid: user.uid, isDemo: true, testId: 'sn', category, categoryLabel, mode, type,
+      activityDate, needsReview: Boolean(needsReview), reviewReason: needsReview ? String(reviewReason).slice(0, 300) : '',
+      title: fields.title || fields.subject || categoryLabel, fields,
+      conversation: (conversation || []).map(({ role, text }) => ({ role, text })), turns,
+      drawing: localDrawing, clientCreatedAt, createdAt: new Date().toISOString(),
+    }
+    return saveLocalDemoActivity(record)
+  }
   requireUser(user)
   let image = null
   if (drawing?.blob) {
@@ -202,6 +230,7 @@ export async function saveWageEntry({ id, user, fields, clientCreatedAt }) {
 }
 
 export function watchWageEntries(user, onRecords, onError) {
+  if (isLocalDemoUser(user)) { onRecords([], false); return () => {} }
   requireUser(user)
   const ownRecords = query(collection(db, 'wageEntries'), where('uid', '==', user.uid))
   return onSnapshot(ownRecords, { includeMetadataChanges: true }, snapshot => {
@@ -215,6 +244,7 @@ export function watchWageEntries(user, onRecords, onError) {
 }
 
 export function watchMyActivities(user, onRecords, onError) {
+  if (isLocalDemoUser(user)) { onRecords(getLocalDemoActivities(), false); return () => {} }
   requireUser(user)
   const ownRecords = query(collection(db, 'studentActivities'), where('uid', '==', user.uid))
   return onSnapshot(ownRecords, { includeMetadataChanges: true }, snapshot => {
@@ -227,6 +257,7 @@ export function watchMyActivities(user, onRecords, onError) {
 }
 
 export function watchMyBadge(user, onBadge, onError) {
+  if (isLocalDemoUser(user)) { onBadge(null); return () => {} }
   requireUser(user)
   if (isDemoUser(user)) {
     onBadge(null)

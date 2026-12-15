@@ -4,6 +4,7 @@ import './poemDisplay.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, isDemoUser } from './firebaseConfig.js'
 import { watchClassAnthology } from './anthologyRepository.js'
+import { createLocalDemoUser, isLocalDemoSession, isLocalDemoUser } from './localDemo.js'
 import { poemDisplayText } from './poemDisplay.js'
 
 const app = document.querySelector('#anthology-app')
@@ -84,11 +85,12 @@ if (!auth) {
   state.loading = false
   state.error = '로그인한 뒤 우리 반 시집을 읽을 수 있어요.'
   render()
-} else onAuthStateChanged(auth, user => {
+} else onAuthStateChanged(auth, firebaseUser => {
   stopWatching()
+  const user = firebaseUser || (isLocalDemoSession() ? createLocalDemoUser() : null)
   state.user = user
   if (!user) { window.location.replace('/'); return }
-  if (isDemoUser(user)) { window.location.replace('/'); return }
+  if (isDemoUser(user) && !isLocalDemoUser(user)) { window.location.replace('/'); return }
   state.loading = true
   state.error = ''
   render()
@@ -107,3 +109,20 @@ if (!auth) {
   state.error = '로그인 상태를 확인하지 못했어요. 처음 화면으로 돌아가 다시 로그인해 주세요.'
   render()
 })
+
+if (!auth && isLocalDemoSession()) {
+  state.user = createLocalDemoUser()
+  state.loading = true
+  state.error = ''
+  render()
+  stopWatching = watchClassAnthology(state.user, poems => {
+    state.poems = poems
+    state.loading = false
+    state.error = ''
+    render()
+  }, () => {
+    state.loading = false
+    state.error = 'Local preview could not be loaded.'
+    render()
+  })
+}

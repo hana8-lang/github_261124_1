@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { auth, db, isAdminUser } from './firebaseConfig.js'
 import { assignPoemRank, isOriginalPoem, isPoemDocumentId, poemRankSlots, readPoemRankings } from './poemRankings.js'
+import { getLocalDemoPoemRanks, isLocalDemoUser, saveLocalDemoPoemRanks, getLocalDemoActivities } from './localDemo.js'
 
 function requireSession(user, admin = false) {
   if (!db || !user?.uid || auth?.currentUser?.uid !== user.uid || (admin && !isAdminUser(auth.currentUser))) {
@@ -9,6 +10,7 @@ function requireSession(user, admin = false) {
 }
 
 export function watchMyPoemRankings(user, onRankings, onError) {
+  if (isLocalDemoUser(user)) { onRankings(getLocalDemoPoemRanks() || readPoemRankings(null)); return () => {} }
   requireSession(user)
   return onSnapshot(doc(db, 'poemRankings', user.uid), { includeMetadataChanges: true }, snapshot => {
     if (!snapshot.metadata.hasPendingWrites && auth.currentUser?.uid === user.uid) onRankings(readPoemRankings(snapshot.data()))
@@ -25,6 +27,14 @@ export function watchClassPoemRankings(user, onRankings, onError) {
 }
 
 export async function setPoemRank(user, poemId, rank) {
+  if (isLocalDemoUser(user)) {
+    const activities = getLocalDemoActivities()
+    if (!activities.some(record => record.id === poemId && isOriginalPoem(record))) throw Object.assign(new Error('이 계정에 저장한 시에만 순위를 매길 수 있어요.'), { code: 'poem-rank/invalid' })
+    const current = getLocalDemoPoemRanks() || readPoemRankings(null)
+    const next = assignPoemRank(current, poemId, rank)
+    saveLocalDemoPoemRanks(next)
+    return next
+  }
   requireSession(user)
   if (!isPoemDocumentId(poemId) || ![1, 2, 3, null].includes(rank)) {
     throw Object.assign(new Error('시와 순위를 다시 골라 주세요.'), { code: 'poem-rank/invalid' })

@@ -1,5 +1,6 @@
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { auth, db } from './firebaseConfig.js'
+import { getLocalDemoAnthology, isLocalDemoUser } from './localDemo.js'
 
 function requireUser(user) {
   if (!db || !user?.uid || auth?.currentUser?.uid !== user.uid) {
@@ -8,6 +9,7 @@ function requireUser(user) {
 }
 
 export function watchClassAnthology(user, onPoems, onError) {
+  if (isLocalDemoUser(user)) { onPoems(getLocalDemoAnthology()); return () => {} }
   requireUser(user)
   const poems = query(collection(db, 'classAnthology'), orderBy('createdAt', 'asc'))
   return onSnapshot(poems, { includeMetadataChanges: true }, snapshot => {

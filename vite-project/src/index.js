@@ -1,12 +1,14 @@
 import './styles.css'
 import './mypage.css'
 import './badges.css'
+import './localDemo.css'
 import { onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
 import { auth, DEMO_STUDENT_NAME, firebaseConfigured, googleProvider, isAdminUser, isDemoUser, missingFirebaseConfig, TEACHER_ADMIN_UID } from './firebaseConfig.js'
 import { studentLabel } from './accountIdentity.js'
 import { ensureStudentProfile, firebaseErrorMessage, watchMyBadge } from './studentRepository.js'
 import { badgeById, renderBadge, studentBadgeIds } from './badges.js'
 import { watchClassFeatures } from './classFeatures.js'
+import { clearLocalDemoSession, enableLocalDemoSession } from './localDemo.js'
 
 document.querySelector('#app').innerHTML = `
   <header class="topbar">
@@ -60,6 +62,12 @@ otherActivitiesLink.classList.remove('button-primary')
 otherActivitiesLink.classList.add('button-secondary')
 const loginInvitation = document.querySelector('#login-invitation')
 const demoLogin = document.querySelector('#demo-login')
+const localDemoLogin = document.createElement('button')
+localDemoLogin.id = 'local-demo-login'
+localDemoLogin.className = 'button button-secondary local-demo-login'
+localDemoLogin.type = 'button'
+localDemoLogin.textContent = '12/15 시연·평가용 테스트 계정으로 바로 시작'
+document.querySelector('#auth-area').append(localDemoLogin)
 const authMessage = document.querySelector('#auth-message')
 let stopBadge = () => {}
 let pendingRole = null
@@ -189,6 +197,10 @@ studentEntry.addEventListener('click', event => { event.preventDefault(); enterA
 otherActivitiesLink.addEventListener('click', event => { event.preventDefault(); enterAsOtherActivities() })
 teacherEntry.addEventListener('click', event => { event.preventDefault(); enterAsTeacher() })
 demoLogin.addEventListener('click', enterAsDemo)
+localDemoLogin.addEventListener('click', () => {
+  enableLocalDemoSession()
+  window.location.assign('/student.html?category=poem&localDemo=1')
+})
 
 function showAuthMessage(message, isError = false) {
   authMessage.textContent = message
@@ -199,6 +211,7 @@ function setAuthBusy(busy) {
   authBusy = busy
   authButton.disabled = busy || (!auth?.currentUser && !firebaseConfigured)
   demoLogin.disabled = busy || !firebaseConfigured
+  localDemoLogin.disabled = busy
 }
 
 function renderFeatureAccess(user) {
@@ -212,6 +225,8 @@ function renderUser(user) {
   authKnown = true
   const isSignedIn = Boolean(user)
   const isDemo = isDemoUser(user)
+  if (user) clearLocalDemoSession()
+  localDemoLogin.hidden = isSignedIn
   memberActions.hidden = !isSignedIn
   renderFeatureAccess(user)
   classRolesLink.hidden = isDemo
