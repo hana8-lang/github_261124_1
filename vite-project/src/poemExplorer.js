@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, Vector3, WebGLRenderer } from 'three'
 import { createPoemWorld } from './poemExplorerScenes.js'
 import { poemMetaphorNudge, poemSceneLens } from './poemMetaphor.js'
+import { renderBadge } from './badges.js'
 
 const sceneDistance = 2.65
 const moveSpeed = 3.6
@@ -55,6 +56,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         <h3 data-scene-seed>천천히 둘러보며 마음이 머무는 장면을 찾아보세요.</h3>
         <p data-scene-question>어떤 사물이 오늘의 마음과 닮아 있나요?</p>
         <p class="poem-scene-nudge">${poemMetaphorNudge(writerType)}</p>
+        <div class="poem-scene-badge-toast" data-scene-badge-toast hidden>${renderBadge('seedling-poet', { compact: true })}<span data-scene-badge-message></span></div>
         <div class="poem-time-lenses" role="group" aria-label="시적 시간대">
           <span>오늘의 빛</span>
           <button type="button" data-lens="dawn" aria-pressed="true">이른 아침의 고요</button>
@@ -73,6 +75,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     const sceneCard = dialog.querySelector('.poem-scene-card')
     const lineField = dialog.querySelector('[data-scene-line]')
     const launchButton = dialog.querySelector('[data-scene-launch]')
+    const badgeToast = dialog.querySelector('[data-scene-badge-toast]')
+    const badgeMessage = dialog.querySelector('[data-scene-badge-message]')
     const styleButtons = dialog.querySelectorAll('[data-style]')
     const lensButtons = dialog.querySelectorAll('[data-lens]')
     const canvas = renderer.domElement
@@ -86,11 +90,27 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     let selected = null
     let selectedLens = 'dawn'
     let drag = null
+    let firstLineAnnounced = false
+
+    function keepSeed(item, content) {
+      const stored = newItems.find(saved => saved.id === item.id)
+      if (stored) return stored
+      const seed = { id: item.id, kind: 'word', text: content.seed, hint: content.question }
+      newItems.push(seed)
+      status.textContent = `🌱 말씨앗 ${newItems.length} 주움! (나만의 시 재료 +1)`
+      return seed
+    }
 
     function selectScene(item) {
       if (!item) return
       selected = item
       const content = poemSceneLens(item, themeId)
+      const alreadyKept = newItems.some(saved => saved.id === item.id)
+      keepSeed(item, content)
+      badgeToast.hidden = false
+      badgeMessage.textContent = firstLineAnnounced
+        ? '새싹 시인 뱃지와 함께 첫 비유 한 줄을 남겼어요.'
+        : '새싹 시인 뱃지와 함께 비유 씨앗을 모아요.'
       seedLabel.textContent = content.seed
       questionLabel.textContent = content.question
       lineField.value = ''
@@ -98,7 +118,9 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       sceneCard.classList.remove('is-awake')
       void sceneCard.offsetWidth
       sceneCard.classList.add('is-awake')
-      status.textContent = `${item.text} 곁에 마음이 머물렀어요. 한 줄을 이어 적어 보세요.`
+      status.textContent = alreadyKept
+        ? `재료함에 말씨앗 ${newItems.length}개가 있어요. ${item.text}를 보고 한 줄을 떠올려 보세요.`
+        : `🌱 말씨앗 ${newItems.length} 주움! (나만의 시 재료 +1)`
     }
 
     function sendSceneToPoem() {
@@ -110,15 +132,22 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         return
       }
       const content = poemSceneLens(selected, themeId)
-      newItems.push({
-        id: selected.id,
-        kind: 'word',
-        text: content.seed,
-        hint: content.question,
-        launch: { lens: lensLabels[selectedLens], seed: content.seed, question: content.question, line },
-      })
+      const stored = keepSeed(selected, content)
+      stored.line = line
+      stored.launch = { lens: lensLabels[selectedLens], seed: content.seed, question: content.question, line }
       dialog.close()
     }
+
+    lineField.addEventListener('input', () => {
+      if (!lineField.value.trim()) return
+      const stored = newItems.find(item => item.id === selected?.id)
+      if (stored) stored.line = lineField.value.trim()
+      if (firstLineAnnounced) return
+      firstLineAnnounced = true
+      status.textContent = '✨ 첫 비유 한 줄 건짐!'
+      badgeToast.hidden = false
+      badgeMessage.textContent = '새싹 시인 뱃지와 함께 첫 비유 한 줄을 남겼어요.'
+    }, listen)
 
     function canWalk(x, z) {
       if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false
@@ -132,8 +161,11 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       const dx = (Math.cos(yaw) * right - Math.sin(yaw) * forward) * distance / magnitude
       const dz = (-Math.sin(yaw) * right - Math.cos(yaw) * forward) * distance / magnitude
       const { position } = camera
+      const beforeX = position.x
+      const beforeZ = position.z
       if (canWalk(position.x + dx, position.z)) position.x += dx
       if (canWalk(position.x, position.z + dz)) position.z += dz
+      world.moveCompanion(position.x - beforeX, position.z - beforeZ)
     }
 
     function resetInput() {
@@ -185,7 +217,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         let candidate = null
         let nearestPixels = 58
         for (const item of items) {
-          const projected = new Vector3(item.x, 0, item.z).project(camera)
+          const projected = new Vector3(item.x, .56, item.z).project(camera)
           if (projected.z < -1 || projected.z > 1) continue
           const x = rect.left + (projected.x + 1) * rect.width / 2
           const y = rect.top + (1 - projected.y) * rect.height / 2
@@ -247,7 +279,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       if (forward || right) walk(forward, right, moveSpeed * elapsed)
       rain?.update(elapsed, camera.position)
       world.updateLens(elapsed)
-      world.updateCompanion(time)
+      world.updateSeeds(time)
+      world.updateCompanion(elapsed)
 
       let nearest = null
       let distance = sceneDistance

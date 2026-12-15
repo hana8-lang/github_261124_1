@@ -455,7 +455,34 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
 
   theme.build({ box, shape, group, ellipse, ring, obstacle }, hasRain)
   const rain = hasRain ? createRain(scene) : null
-  const items = (hasRain ? theme.rainItems : theme.items).map(([id, kind, text, x, z]) => ({ id, kind, text, x, z }))
+  const items = (hasRain ? theme.rainItems : theme.items)
+    .filter(([, kind]) => kind === 'word')
+    .map(([id, kind, text, x, z]) => ({ id, kind, text, x, z }))
+  const seedMaterials = []
+  const seedOrbs = items.map((item, index) => {
+    const seed = group(item.x, .56, item.z)
+    const colors = [0x9ab995, 0xe3b8a0, 0x9dc8d2, 0xd9c98d]
+    const color = colors[index % colors.length]
+    const core = shape('round', 0, 0, 0, .16, .2, .14, color, seed)
+    core.material = core.material.clone()
+    seedMaterials.push(core.material)
+    core.material.emissive.setHex(color)
+    core.material.emissiveIntensity = .1
+    const leafA = shape('round', -.14, .12, 0, .18, .07, .055, 0x8eae88, seed)
+    leafA.rotation.z = -.45
+    const leafB = shape('round', .14, .16, -.01, .17, .065, .05, 0xb5c79a, seed)
+    leafB.rotation.z = .45
+    return { seed, core, phase: index * .83 }
+  })
+  function updateSeeds(time) {
+    for (const { seed, core, phase } of seedOrbs) {
+      const breath = .5 + .5 * Math.sin(time * .002 + phase)
+      seed.position.y = .56 + .11 * Math.sin(time * .0015 + phase)
+      seed.rotation.y = .13 * Math.sin(time * .0008 + phase)
+      seed.scale.setScalar(.94 + breath * .1)
+      core.material.emissiveIntensity = .06 + breath * .12
+    }
+  }
   const companion = group(0, 0, theme.start.z - 3.1)
   const companionShadow = new Mesh(geometries.circle, companionShadowMaterial)
   companionShadow.rotation.x = -Math.PI / 2
@@ -473,36 +500,38 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   const rightFoot = shape('cylinder', .18, .13, 0, .14, .28, .14, 0x56684f, companion)
   const leftArm = shape('cylinder', -.48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
   const rightArm = shape('cylinder', .48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
-  const companionRoute = themeId === 'library'
-    ? [[0, theme.start.z - 3.1], [0, theme.start.z - 2.0], [0, 2.1], [0, -3.1], [0, 2.1]]
-    : themeId === 'park'
-      ? [[0, 7.2], [0, 8.2], [0, 1.5], [0, -4.1], [0, 1.5]]
-      : themeId === 'playground'
-        ? [[0, 7.3], [0, 8.2], [0, 1.6], [0, -4.3], [0, 1.6]]
-        : [[0, 5.5], [0, 6.3], [0, 1.4], [0, -2.4], [0, 1.4]]
-  const routeSegments = companionRoute.map((point, index) => {
-    const next = companionRoute[(index + 1) % companionRoute.length]
-    return { from: point, to: next, length: Math.hypot(next[0] - point[0], next[1] - point[1]) }
-  })
-  const routeLength = routeSegments.reduce((sum, segment) => sum + segment.length, 0)
-  function updateCompanion(time) {
-    let distance = time / 1000 * .52 % routeLength
-    let segment = routeSegments[0]
-    for (const candidate of routeSegments) {
-      if (distance <= candidate.length) { segment = candidate; break }
-      distance -= candidate.length
+  let companionYaw = 0
+  let companionPhase = 0
+  let companionMoving = false
+  function moveCompanion(dx, dz) {
+    const beforeX = companion.position.x
+    const beforeZ = companion.position.z
+    const canOccupy = (x, z) => x >= theme.bounds.minX + .4 && x <= theme.bounds.maxX - .4 &&
+      z >= theme.bounds.minZ + .4 && z <= theme.bounds.maxZ - .4 &&
+      !obstacles.some(obstacle => Math.abs(x - obstacle.x) < obstacle.width / 2 + .4 && Math.abs(z - obstacle.z) < obstacle.depth / 2 + .4)
+    if (canOccupy(beforeX + dx, beforeZ)) companion.position.x += dx
+    if (canOccupy(companion.position.x, beforeZ + dz)) companion.position.z += dz
+    const movedX = companion.position.x - beforeX
+    const movedZ = companion.position.z - beforeZ
+    if (Math.hypot(movedX, movedZ) > .0001) {
+      companionYaw = Math.atan2(movedX, movedZ)
+      companionMoving = true
     }
-    const ratio = segment.length ? distance / segment.length : 0
-    const dx = segment.to[0] - segment.from[0]
-    const dz = segment.to[1] - segment.from[1]
-    companion.position.set(segment.from[0] + dx * ratio, .035 + .025 * Math.sin(time * .008), segment.from[1] + dz * ratio)
+  }
+  function updateCompanion(elapsed) {
+    const angle = Math.atan2(Math.sin(companionYaw - companion.rotation.y), Math.cos(companionYaw - companion.rotation.y))
+    companion.rotation.y += angle * Math.min(1, elapsed * 8)
+    if (companionMoving) companionPhase += elapsed * 11
+    else companionPhase *= Math.max(0, 1 - elapsed * 10)
+    const swing = Math.sin(companionPhase) * .16 * (companionMoving ? 1 : Math.min(1, companionPhase * 2))
+    companion.position.y = .035 + (companionMoving ? .025 * Math.abs(Math.sin(companionPhase)) : 0)
     companionShadow.position.x = companion.position.x
     companionShadow.position.z = companion.position.z
-    companion.rotation.y = Math.atan2(dx, dz)
-    leftFoot.rotation.z = Math.sin(time * .008) * .16
-    rightFoot.rotation.z = -leftFoot.rotation.z
+    leftFoot.rotation.z = swing
+    rightFoot.rotation.z = -swing
     leftArm.rotation.z = -rightFoot.rotation.z * .65
     rightArm.rotation.z = -leftFoot.rotation.z * .65
+    companionMoving = false
   }
   const lensPalettes = {
     dawn: { background: 0xd8e4df, fog: 0xd8e4df, near: 13, far: 35, ambient: 0xeff4e8, ground: 0x9bab96, light: 0xffefd3, intensity: 1.55 },
@@ -585,12 +614,13 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
 
   return {
     title: hasRain ? '비 오는 운동장' : poemSpaceLabels[themeId],
-    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion,
+    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion, moveCompanion, updateSeeds,
     dispose() {
       rain?.dispose()
       for (const geometry of Object.values(geometries)) geometry.dispose()
       for (const geometry of customGeometries) geometry.dispose()
       for (const material of materials.values()) material.dispose()
+      for (const material of seedMaterials) material.dispose()
       companionShadowMaterial.dispose()
       clayTexture.dispose()
       shadowTexture.dispose()

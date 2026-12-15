@@ -23,9 +23,7 @@ const hints = {
 }
 
 export function poemMetaphorHint(item) {
-  return hints[item.id] || (item.kind === 'word'
-    ? `‘${item.text}’를 사람이나 풍경에 빗대어 한 장면을 만들어 보세요.`
-    : '이 쪽지에서 떠오른 감각 하나를 시어와 연결해 보세요.')
+  return hints[item.id] || `‘${item.text}’를 사람이나 풍경에 빗대어 한 장면을 만들어 보세요.`
 }
 
 export function poemMetaphorNudge(type) {
@@ -37,7 +35,7 @@ export function poemMetaphorNudge(type) {
 }
 
 export function poemMetaphorLine(item) {
-  return item.kind === 'word' ? `“${item.text}”처럼 ` : `${item.text}\n`
+  return `“${item.text}”처럼 `
 }
 
 export function poemSceneLens(item, themeId) {
@@ -71,7 +69,7 @@ export function poemSceneLens(item, themeId) {
     return { seed, question }
   }
   return {
-    seed: item.kind === 'note' ? item.text : `“${item.text}”처럼 마음에 남은 장면`,
+    seed: `“${item.text}”처럼 마음에 남은 장면`,
     question: poemMetaphorHint(item).replace(/[.!?]$/, '?'),
   }
 }

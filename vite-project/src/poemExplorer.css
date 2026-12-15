@@ -129,6 +129,9 @@
 .poem-scene-card h3 { margin: 0; color: #34483d; font: 700 19px/1.55 'Gowun Batang', serif; }
 .poem-scene-card > p:not(.poem-scene-card-kicker) { margin: 3px 0 10px; color: #656e60; font: 13px/1.6 'Gowun Dodum', sans-serif; }
 .poem-scene-card > .poem-scene-nudge { margin: -4px 0 9px; color: #7b806f; font: 11px/1.55 'Gowun Dodum', sans-serif; }
+.poem-scene-badge-toast { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 7px 9px; border: 1px solid #f0d994; border-radius: 12px; background: #fff8dc; color: #684d2d; font: 12px/1.45 'Gowun Dodum', sans-serif; }
+.poem-scene-badge-toast[hidden] { display: none; }
+.poem-scene-badge-toast .badge-medal { flex: 0 0 auto; }
 .poem-time-lenses { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 8px 0 11px; }
 .poem-time-lenses > span { margin-right: 3px; color: #7b806f; font: 700 10px 'Gowun Dodum', sans-serif; }
 .poem-time-lenses button { min-height: 28px; padding: 4px 8px; border: 1px solid #e1e5da; border-radius: 999px; background: #fffefa; color: #6d7566; font: 10px 'Gowun Dodum', sans-serif; cursor: pointer; }

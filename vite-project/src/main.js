@@ -4,6 +4,7 @@ import './poem.css'
 import './poemExplorer.css'
 import './poemRankings.css'
 import './writerQuiz.css'
+import './studentPlayful.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, DEMO_STUDENT_NAME, isDemoUser } from './firebaseConfig.js'
 import { studentLabel } from './accountIdentity.js'
@@ -41,7 +42,7 @@ const state = {
   wageDraft: null, wageId: null, wageCreatedAt: null, wageReturnView: 'choose',
   activityDraft: null, activityId: null, activityCreatedAt: null,
   poemCards: null, poemNotebook: {}, poemBrainstorm: null, poemDraft: { title: '', body: '' }, poemRecords: [],
-  poemMetaphorItems: [], poemMetaphorPending: '', poemMetaphorNotice: '',
+  poemMetaphorItems: [], poemMetaphorPending: '', poemMetaphorNotice: '', poemSceneBadgeToast: false,
   poemRecordsLoading: false, poemRecordsError: '', poemRecordsLoaded: false,
   poemRanks: null, poemRanksLoading: false, poemRanksError: '', poemRankSaving: false, poemArchiveMode: 'all',
   poemArchiveNotice: '', poemArchiveError: false, editingPoem: null, poemArtwork: null, poemArtworkLoading: false, poemArtworkError: '',
@@ -358,8 +359,8 @@ function updatePoemExplorerRecommendation(scene) {
   const title = poemSpaceLabels[themeId]
   const guide = app.querySelector('#poem-explorer-guide')
   guide.textContent = themeId === 'playground'
-    ? `‘${scene}’ 속으로 들어가 시어와 영감 쪽지를 모아 보세요.`
-    : `‘${scene}’의 분위기를 떠올리며 ${title}에서 시어와 영감 쪽지를 모아 보세요.`
+    ? `‘${scene}’ 속 사물에 다가가 비유 씨앗과 마음 질문을 만나 보세요.`
+    : `‘${scene}’의 분위기를 떠올리며 ${title}의 비유 씨앗을 찾아보세요.`
 
   const recommended = app.querySelector('#poem-explorer-recommended')
   recommended.dataset.exploreTheme = themeId
@@ -390,9 +391,9 @@ async function explorePoemSpace(theme, rainy) {
 
     const launchItem = items.find(item => item.launch)
     const words = items.filter(item => item.kind === 'word' && !item.launch).map(item => item.text)
-    const notes = items.filter(item => item.kind === 'note').map(item => `영감 쪽지 · ${item.text}`)
     const launchMaterial = launchItem ? [`시적 시간대 · ${launchItem.launch.lens}`, `비유 씨앗 · ${launchItem.launch.seed}`, launchItem.launch.line].join('\n') : ''
-    const material = [...(words.length ? [words.join(', ')] : []), ...notes, launchMaterial].filter(Boolean).join('\n')
+    const writtenLines = items.filter(item => item.line && !item.launch).map(item => `${item.text} · 내 한 줄: ${item.line}`)
+    const material = [...(words.length ? [words.join(', ')] : []), ...writtenLines, launchMaterial].filter(Boolean).join('\n')
     const field = app.querySelector('#poem-free-prompt')
     if (field.value && !field.value.endsWith('\n')) field.value += '\n'
     field.value += material
@@ -402,8 +403,9 @@ async function explorePoemSpace(theme, rainy) {
       if (!state.poemMetaphorItems.some(saved => saved.id === item.id)) state.poemMetaphorItems.push(item)
     }
     renderPoemMetaphorLauncher()
-    status.textContent = `소재 ${items.length}개를 자유 시상에 담았어요. ${poemExplorerSummary()}`
+    status.textContent = `말씨앗 ${items.length}개를 재료함에 담았어요. ${poemExplorerSummary()}`
     if (launchItem) {
+      state.poemSceneBadgeToast = true
       const current = state.poemDraft.body
       state.poemDraft.body = current ? `${current}${current.endsWith('\n') ? '' : '\n'}${launchItem.launch.line}` : launchItem.launch.line
       state.poemMetaphorPending = `시적 시간대: ${launchItem.launch.lens}\n비유 씨앗: ${launchItem.launch.seed}\n내 한 줄: ${launchItem.launch.line}\n마음 질문: ${launchItem.launch.question}\n\n이 장면과 내 한 줄을 바탕으로, 답을 대신 쓰지 말고 내가 시를 이어 쓸 수 있도록 생각을 여는 질문을 해 줘.`
@@ -819,6 +821,7 @@ function renderPoemWrite() {
   const notes = [fields.senseVisible, fields.senseSounds, fields.senseSmellTaste, fields.senseTouch, fields.metaphor, fields.refrain, fields.heartMemo].filter(Boolean).join(' · ')
   const direction = state.poemBrainstorm.direction
   poemFrame('poem-write', `<header class="poem-stage-heading"><p class="eyebrow">03 · WRITE YOUR POEM</p><h1>${editing ? '시와 시화를 수정해요' : '연과 행으로 시를 써요'}</h1><p>한 행씩 적고, 빈 줄로 연을 나눠 보세요. 시의 모양은 내가 정해요.</p></header>
+    ${state.poemSceneBadgeToast ? `<div class="poem-scene-badge-toast" role="status" aria-live="polite">${renderBadge('seedling-poet', { compact: true })}<span>한 줄을 남겼어요! 새싹 시인 뱃지와 함께 이 장면을 시로 키워 봐요.</span></div>` : ''}
     <div class="poem-write-layout">
       <form id="entry-form" class="poem-work-card">
         <label class="editor-field poem-write-field activity-date-field"><span>&#54876;&#46041; &#45216;&#51676;</span><input id="activity-date" name="activityDate" type="date" value="${safe(state.activityDate)}" required></label>
@@ -1137,6 +1140,7 @@ function resetActivity() {
   state.poemMetaphorItems = []
   state.poemMetaphorPending = ''
   state.poemMetaphorNotice = ''
+  state.poemSceneBadgeToast = false
   state.poemNotebook = {}
   state.poemBrainstorm = null
   state.poemDraft = { title: '', body: '' }

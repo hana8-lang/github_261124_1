@@ -1,0 +1,160 @@
+/* Student facing visual refresh. Existing markup and action selectors stay intact. */
+#student-app {
+  --play-coral: #f47759;
+  --play-coral-dark: #dd6248;
+  --play-sky: #57add3;
+  --play-sky-dark: #398caf;
+  --play-yellow: #ffe18b;
+  --play-yellow-ink: #795b13;
+  --play-shadow: 0 12px 25px #65544017, 0 3px 0 #e5ded0;
+}
+
+#student-app .student-main { margin-top: 12px; }
+#student-app .student-intro { margin-top: 18px; margin-bottom: 20px; }
+#student-app .student-intro h1 { margin-bottom: 8px; }
+#student-app .student-intro > p:last-child { margin-bottom: 0; }
+#student-app .eyebrow { color: #d17854; }
+
+#student-app .button {
+  min-height: 46px;
+  border-radius: 16px;
+  font-weight: 700;
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+#student-app .button:active:not(:disabled) { transform: translateY(2px) scale(.985); box-shadow: 0 2px 4px #493e3025; }
+#student-app .button-primary {
+  background: var(--play-coral);
+  box-shadow: 0 6px 0 #d95f48, 0 10px 18px #d95f4830;
+}
+#student-app .button-primary:hover:not(:disabled) { background: var(--play-coral-dark); box-shadow: 0 7px 0 #c9513c, 0 13px 22px #d95f4835; }
+#student-app .button-secondary { border: 1px solid #dce5e7; box-shadow: 0 4px 0 #e7e5dc; }
+#student-app .button-secondary:active:not(:disabled) { box-shadow: 0 1px 0 #e7e5dc; }
+
+#student-app .category-grid { gap: 17px; }
+#student-app .category-card {
+  min-height: 184px;
+  padding: 21px;
+  border: 2px solid #fffefa;
+  border-radius: 22px;
+  box-shadow: var(--play-shadow);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+#student-app .category-card:hover,
+#student-app .category-card.selected { transform: translateY(-4px); box-shadow: 0 16px 27px #6554401c, 0 4px 0 #e4dbca; }
+#student-app .category-card[data-category="character"] .category-symbol { background: #fff0bd; color: #b27b18; }
+#student-app .category-card[data-category="diary"] .category-symbol { background: #e7f5fc; color: #398caf; }
+#student-app .category-card[data-category="poem"] .category-symbol { background: #ffe8de; color: #d9644a; }
+#student-app .category-card[data-category="review"] .category-symbol { background: #e9edff; color: #6172bd; }
+#student-app .category-card[data-category="poem"].selected { border-color: #f3a188; background: #fff7f2; }
+#student-app .category-symbol { border-radius: 16px; box-shadow: inset 0 2px 0 #ffffffb5; }
+#student-app .category-name { color: #373a32; }
+#student-app .category-hint { color: #72766d; }
+#student-app .category-arrow { color: var(--play-coral); font-size: 18px; }
+
+#student-app .start-panel {
+  margin-top: 15px;
+  padding: 19px 23px;
+  border: 2px solid #f5dfa0;
+  border-radius: 21px;
+  background: linear-gradient(105deg, #fff6d9, #fffefa 72%);
+  box-shadow: 0 7px 0 #e9dfc8;
+}
+#student-app .start-panel .button { background: var(--play-sky); box-shadow: 0 5px 0 var(--play-sky-dark), 0 9px 16px #398caf24; }
+#student-app .start-panel .button:hover:not(:disabled) { background: var(--play-sky-dark); }
+
+#student-app .poem-stage { max-width: 1030px; margin: 10px auto 28px; }
+#student-app .poem-stage-heading h1 { color: #3d463c; font-family: 'Gowun Dodum', sans-serif; }
+#student-app .poem-stepper { gap: 7px; margin: 7px 0 12px; }
+#student-app .poem-stepper span { border: 1px solid #e8e2d4; border-radius: 999px; background: #fffefa; color: #888679; }
+#student-app .poem-stepper .is-current { border-color: #ffc859; background: #fff0bc; color: #72551a; font-weight: 700; box-shadow: 0 3px 0 #f0dfa7; }
+#student-app .poem-choice-heading { max-width: 900px; margin: 0 auto 9px; gap: 18px; }
+#student-app .poem-choice-heading h1 { margin: 0 0 7px; font-size: clamp(29px, 3.4vw, 39px); line-height: 1.3; }
+#student-app .poem-choice-heading > div { flex: 1; }
+#student-app .poem-choice-heading > div > p:last-child { margin-bottom: 0; }
+#student-app .poem-choice-illustration { width: clamp(135px, 20vw, 185px); height: 108px; }
+#student-app .poem-choice-grid { max-width: 900px; gap: 19px; }
+#student-app .poem-choice-card {
+  min-height: 218px;
+  padding: 22px 24px;
+  border: 2px solid #fffefa;
+  border-radius: 24px;
+  box-shadow: var(--play-shadow);
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+#student-app .poem-choice-card:hover { transform: translateY(-5px); box-shadow: 0 18px 30px #65544020, 0 5px 0 #e3d9c9; }
+#student-app .poem-choice-card:first-child { border-color: #d2edf8; background: linear-gradient(145deg, #e9f7ff, #fffefa 74%); }
+#student-app .poem-choice-card:nth-child(2) { border-color: #ffddc5; background: linear-gradient(145deg, #fff0e4, #fffefa 74%); }
+#student-app .poem-choice-card h2 { margin: 9px 0 5px; font-size: 23px; }
+#student-app .poem-choice-card p { margin-bottom: 14px; color: #686b63; }
+#student-app .poem-choice-card:first-child .poem-ornament { border: 2px solid #fff; background: #bfe9fa; color: #337da0; box-shadow: 0 4px 0 #a8d8eb, 0 7px 12px #4d9fc426; }
+#student-app .poem-choice-card:nth-child(2) .poem-ornament { border: 2px solid #fff; background: #ffd5bd; color: #c95d43; box-shadow: 0 4px 0 #f4b89b, 0 7px 12px #df755226; }
+#student-app .poem-choice-card:first-child .poem-ornament { font-size: 0; }
+#student-app .poem-choice-card:first-child .poem-ornament::after { content: '📚'; font-size: 22px; }
+#student-app .poem-choice-card:nth-child(2) .poem-ornament { font-size: 0; }
+#student-app .poem-choice-card:nth-child(2) .poem-ornament::after { content: '✍️'; font-size: 21px; }
+#student-app .poem-choice-card:first-child .button-secondary { border: 0; background: var(--play-sky); color: white; box-shadow: 0 5px 0 var(--play-sky-dark), 0 9px 15px #398caf25; }
+#student-app .poem-choice-card:first-child .button-secondary:hover:not(:disabled) { background: var(--play-sky-dark); }
+#student-app .poem-choice-card .poem-archive-link { align-self: flex-start; margin-top: 9px; color: #526b8b; font-weight: 700; }
+#student-app .poem-choice-card:nth-child(2) .poem-archive-link { color: #a35c49; }
+#student-app .poem-stage-actions { margin-top: 14px; }
+#student-app .poem-work-card { border: 2px solid #fff; border-radius: 24px; box-shadow: var(--play-shadow); }
+#student-app .poem-prompt-card { border: 2px solid #f1e6d5; border-radius: 20px; background: linear-gradient(145deg, #fff8e8, #fffefa); box-shadow: 0 6px 0 #ebe3d4; }
+#student-app .poem-prompt-card.is-selected { border-color: #9ed7ee; background: linear-gradient(145deg, #eaf8ff, #fffefa); box-shadow: 0 7px 0 #d2eaf3; }
+
+.poem-explorer .button-primary { background: var(--play-coral, #f47759); box-shadow: 0 5px 0 #d95f48, 0 9px 16px #d95f4830; }
+.poem-explorer .button-primary:hover:not(:disabled) { background: var(--play-coral-dark, #dd6248); }
+.poem-explorer .button-secondary { border-color: #dce5e7; box-shadow: 0 3px 0 #e7e5dc; }
+.poem-explorer .button:active:not(:disabled) { transform: translateY(2px) scale(.985); box-shadow: 0 1px 0 #d9d5c9; }
+
+#student-app .writer-quiz-entry { gap: 9px; margin: 0 0 12px; }
+#student-app .writer-quiz-launch {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 2px solid #f5cf64;
+  border-radius: 16px;
+  background: var(--play-yellow);
+  color: var(--play-yellow-ink);
+  font-weight: 700;
+  box-shadow: 0 4px 0 #e5c051, 0 8px 14px #c89a2724;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+#student-app .writer-quiz-launch:hover { transform: translateY(-2px); background: #ffebaa; box-shadow: 0 6px 0 #e5c051, 0 11px 18px #c89a2730; }
+#student-app .writer-quiz-launch:active { transform: translateY(2px); box-shadow: 0 1px 0 #e5c051; }
+#student-app .writer-quiz-nickname { border: 1px solid #c8e7f4; background: #e7f6fc; color: #327b9b; font-weight: 700; }
+#student-app .badge-medal-compact { border-color: #f3df9b; background: #fff5d5; color: #896719; box-shadow: 0 2px 7px #876c241c; }
+
+#student-app .poem-scene-badge-toast {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 0 0 1rem;
+  padding: .7rem 1rem;
+  border: 1px solid #f0d994;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #fff8dc, #fff0e8);
+  color: #684d2d;
+  box-shadow: 0 5px 16px #8a663014;
+}
+
+#student-app .poem-scene-badge-toast .badge-medal { flex: 0 0 auto; }
+
+@media (max-width: 700px) {
+  #student-app .poem-stage { margin: 6px auto 22px; }
+  #student-app .poem-choice-heading { gap: 8px; margin-bottom: 12px; }
+  #student-app .poem-choice-illustration { width: 120px; height: 90px; }
+  #student-app .poem-choice-grid { gap: 13px; }
+  #student-app .poem-choice-card { min-height: 195px; padding: 18px; }
+}
+
+@media (max-width: 480px) {
+  #student-app .poem-choice-heading { align-items: center; }
+  #student-app .poem-choice-heading h1 { font-size: 27px; }
+  #student-app .poem-choice-illustration { width: 92px; height: 78px; }
+  #student-app .writer-quiz-entry { gap: 6px; }
+  #student-app .writer-quiz-launch { padding-inline: 11px; font-size: 12px; }
+  #student-app .poem-choice-card .button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #student-app .button, #student-app .category-card, #student-app .poem-choice-card, #student-app .writer-quiz-launch { transition: none; }
+}
