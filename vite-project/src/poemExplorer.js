@@ -29,7 +29,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
 
     dialog.innerHTML = `
       <header class="poem-explorer-header">
-        <h2 id="poem-explorer-title" tabindex="-1">${world.title} 둘러보기</h2>
+        <div class="poem-explorer-title-wrap"><p>시인의 관찰 노트 <span>· 3D FIELD NOTES</span></p><h2 id="poem-explorer-title" tabindex="-1">${world.title} 둘러보기</h2></div>
         <div class="poem-lens-control">
           <button type="button" class="button button-secondary" data-lens-menu aria-expanded="false">오늘의 시적 렌즈 · 이른 아침의 고요</button>
           <div class="poem-lens-options" hidden>
@@ -58,7 +58,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         <h3 data-scene-seed>천천히 둘러보며 마음이 머무는 장면을 찾아보세요.</h3>
         <p data-scene-question>어떤 사물이 오늘의 마음과 닮아 있나요?</p>
         <p class="poem-scene-nudge">${poemMetaphorNudge(writerType)}</p>
-        <label>나만의 한 줄 꽂기<textarea data-scene-line maxlength="160" rows="2" placeholder="떠오른 한 줄을 짧게 적어 보세요."></textarea></label>
+        <label>나만의 한 줄 적기<textarea data-scene-line maxlength="160" rows="2" placeholder="떠오른 한 줄을 짧게 적어 보세요."></textarea></label>
         <button type="button" class="button button-primary" data-scene-launch disabled>이 장면으로 시 짓기</button>
       </section>
       <div class="poem-explorer-actions"><button type="button" class="button button-secondary" data-finish>시상 카드로 돌아가기</button></div>`

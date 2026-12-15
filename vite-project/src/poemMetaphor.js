@@ -47,9 +47,27 @@ export function poemSceneLens(item, themeId) {
     'park-ripple': ['하늘의 마음을 몰래 비추는 거울', '네 마음속에 지금 어떤 풍경이 비치고 있나요?'],
     'park-bench-note': ['발걸음이 잠시 숨을 고르는 나무 의자', '오늘 잠시 쉬어가고 싶었던 순간은 언제였나요?'],
     'park-leaf-note': ['내 뒤를 조용히 따라오는 또 하나의 나', '혼자 걷던 길에서 떠올린 생각은 무엇인가요?'],
+    'park-running-shadow': ['달아나는 그림자', '그림자는 지금 무엇을 향해 가고 있을까요?'],
+    'park-breathing-track': ['숨 고르는 트랙', '오늘 숨을 고르고 다시 시작하고 싶은 일은 무엇인가요?'],
+    'park-whistling-wind': ['휘파람 부는 바람', '바람이 휘파람으로 들려주는 말은 무엇일까요?'],
   }
   if (themeId === 'park' && parkScenes[item.id]) {
     const [seed, question] = parkScenes[item.id]
+    return { seed, question }
+  }
+  const libraryScenes = {
+    'library-page': ['책상 위에 펼쳐진 작은 세계', '오늘 책상 앞에서 가장 오래 머문 생각은 무엇이었나요?'],
+    'library-spine': ['책등 사이에 나란히 선 이야기들', '지금 가장 만나 보고 싶은 이야기의 문은 어디에 있나요?'],
+    'library-light': ['스탠드 아래 자라는 작은 달', '혼자 집중할 때 마음에 켜지는 빛은 어떤 색인가요?'],
+    'library-sleeping-paper': ['잠든 종이들', '종이 위에 어떤 이야기를 살며시 깨우고 싶나요?'],
+    'library-sentence-bridge': ['문장 징검다리', '내 마음과 다른 사람의 마음을 이어 주는 말은 무엇인가요?'],
+    'library-footprintless-sunlight': ['발자국 없는 햇살', '오늘 조용히 다가와 마음을 밝혀 준 순간이 있었나요?'],
+    'library-quiet-breath': ['조용한 숨소리', '고요한 곳에서 내 마음은 어떤 소리를 내나요?'],
+    'library-sound-note': ['책장 사이에 숨은 작은 숨소리', '지금 귀 기울이면 어떤 감정이 들리나요?'],
+    'library-shadow-note': ['책상 위에 잠시 머문 햇살', '마음에 오래 머물렀으면 하는 장면은 무엇인가요?'],
+  }
+  if (themeId === 'library' && libraryScenes[item.id]) {
+    const [seed, question] = libraryScenes[item.id]
     return { seed, question }
   }
   return {
