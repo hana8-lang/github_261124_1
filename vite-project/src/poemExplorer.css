@@ -78,7 +78,7 @@
 .poem-explorer {
   width: min(820px, calc(100% - 24px));
   max-width: none;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 18px);
   padding: clamp(12px, 2.3vw, 20px);
   border: 1px solid #dfe5d6;
   border-radius: 20px;
@@ -87,15 +87,18 @@
   overscroll-behavior: contain;
 }
 
-.poem-explorer::backdrop { background: #28352880; }
+.poem-explorer::backdrop { background: #18231dfc; }
 .poem-explorer-header { justify-content: space-between; }
 .poem-explorer-header h2 { margin: 0; font: 700 clamp(18px, 3vw, 23px)/1.4 'Gowun Batang', serif; }
 .poem-explorer-header h2:focus-visible { border-radius: 4px; outline: 2px solid #657e59; outline-offset: 3px; }
-.poem-explorer-counts { display: flex; gap: 6px; flex-wrap: wrap; }
-.poem-explorer-counts span { padding: 3px 10px; border-radius: 20px; background: #e8eedf; font-size: 13px; }
-.poem-explorer-counts [data-count="word"] { color: #705424; background: #f3e8cf; }
 .poem-explorer-instructions { margin: 8px 0; color: #596457; font-size: 13px; }
 .poem-explorer-touch-instructions { display: none; }
+.poem-lens-control { position: relative; margin-left: auto; }
+.poem-lens-control > button { min-height: 38px; background: #eef2e8; color: #4d6348; }
+.poem-lens-options { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; display: grid; gap: 4px; width: max-content; min-width: 190px; padding: 6px; border: 1px solid #dce4d8; border-radius: 13px; background: #fffefa; box-shadow: 0 8px 24px #26342530; }
+.poem-lens-options[hidden] { display: none; }
+.poem-lens-options button { padding: 9px 11px; border: 0; border-radius: 9px; background: transparent; color: #4f6048; text-align: left; font: 13px 'Gowun Batang', serif; cursor: pointer; }
+.poem-lens-options button:hover, .poem-lens-options button:focus-visible { background: #edf2e7; }
 .poem-explorer-viewport {
   height: clamp(200px, 48vh, 430px);
   overflow: hidden;
@@ -112,22 +115,18 @@
 }
 .poem-explorer-viewport canvas:active { cursor: grabbing; }
 .poem-explorer-tools { margin-top: 10px; }
-.poem-explorer-pickup { flex: 1 1 180px; margin: 0; }
-.poem-explorer-tools button:disabled { cursor: default; background: #e8ebe2; color: #60695a; box-shadow: none; }
-.poem-explorer-items {
-  display: grid;
-  gap: 4px;
-  max-height: 92px;
-  overflow-y: auto;
-  margin: 10px 0 0;
-  padding: 8px 12px 8px 27px;
-  border-radius: 10px;
-  background: #f5f4ed;
-  font-size: 13px;
-}
-.poem-explorer-items li { padding: 2px 0; }
-.poem-explorer-items li strong { display: block; color: #485843; }
-.poem-explorer-items li small { display: block; color: #76796e; font-size: 11px; line-height: 1.5; }
+.poem-explorer-pickup { flex: 1 1 180px; margin: 0; color: #62705d; font-size: 12px; }
+.poem-scene-card { margin-top: 11px; padding: 14px 16px; border: 1px solid #dfe6d8; border-radius: 15px; background: linear-gradient(130deg, #f3f6ed, #fbf7ed); box-shadow: 0 6px 18px #54624d12; }
+.poem-scene-card.is-awake { animation: poem-scene-arrive .32s ease-out; }
+@keyframes poem-scene-arrive { from { opacity: .7; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+.poem-scene-card-kicker { margin: 0 0 4px; color: #839273; font: 700 10px/1.4 'Gowun Dodum', sans-serif; letter-spacing: .12em; }
+.poem-scene-card h3 { margin: 0; color: #465b40; font: 700 17px/1.55 'Gowun Batang', serif; }
+.poem-scene-card > p:not(.poem-scene-card-kicker) { margin: 3px 0 10px; color: #656e60; font: 13px/1.6 'Gowun Dodum', sans-serif; }
+.poem-scene-card > .poem-scene-nudge { margin: -4px 0 9px; color: #7b806f; font: 11px/1.55 'Gowun Dodum', sans-serif; }
+.poem-scene-card label { display: grid; gap: 5px; color: #56674e; font: 700 12px 'Gowun Dodum', sans-serif; }
+.poem-scene-card textarea { width: 100%; min-height: 58px; resize: vertical; padding: 9px 11px; border: 1px solid #dfe4d8; border-radius: 10px; background: #fffefa; color: #384638; font: 13px/1.55 'Gowun Dodum', sans-serif; }
+.poem-scene-card [data-scene-launch] { margin-top: 9px; }
+.poem-scene-card [data-scene-launch]:disabled { cursor: default; background: #e4e9df; color: #747c6f; box-shadow: none; }
 .poem-explorer-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .poem-explorer-pad { display: none; }
 
@@ -155,4 +154,11 @@
   .poem-explorer-pad [data-move="KeyS"] { grid-area: down; }
   .poem-explorer-pad [data-move="KeyD"] { grid-area: right; }
   .poem-explorer-pad button:active { background: #d7e2d0; }
+}
+
+@media (max-width: 580px) {
+  .poem-explorer-header { align-items: flex-start; }
+  .poem-lens-control { width: 100%; margin-left: 0; }
+  .poem-lens-control > button { width: 100%; }
+  .poem-explorer-viewport { height: clamp(190px, 35vh, 300px); }
 }

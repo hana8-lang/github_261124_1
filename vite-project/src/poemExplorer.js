@@ -1,13 +1,13 @@
-import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three'
+import { ACESFilmicToneMapping, PerspectiveCamera, Vector3, WebGLRenderer } from 'three'
 import { createPoemWorld } from './poemExplorerScenes.js'
-import { poemMetaphorHint } from './poemMetaphor.js'
+import { poemMetaphorNudge, poemSceneLens } from './poemMetaphor.js'
 
-const pickupDistance = 1.45
+const sceneDistance = 2.65
 const moveSpeed = 3.6
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'KeyQ', 'KeyR'])
-const itemLabels = { word: '시어', note: '영감 쪽지' }
+const lensLabels = { dawn: '이른 아침의 고요', sunset: '노을 지는 오후', afterRain: '비 온 뒤 맑음' }
 
-export async function openPoemExplorer(themeId, { knownIds, signal, rainy = false }) {
+export async function openPoemExplorer(themeId, { signal, rainy = false, writerType = null }) {
   signal.throwIfAborted()
   const events = new AbortController()
   const listen = { signal: events.signal }
@@ -30,11 +30,18 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
     dialog.innerHTML = `
       <header class="poem-explorer-header">
         <h2 id="poem-explorer-title" tabindex="-1">${world.title} 둘러보기</h2>
-        <div class="poem-explorer-counts"><span data-count="word"></span><span data-count="note"></span></div>
+        <div class="poem-lens-control">
+          <button type="button" class="button button-secondary" data-lens-menu aria-expanded="false">오늘의 시적 렌즈 · 이른 아침의 고요</button>
+          <div class="poem-lens-options" hidden>
+            <button type="button" data-lens="dawn">이른 아침의 고요</button>
+            <button type="button" data-lens="sunset">노을 지는 오후</button>
+            <button type="button" data-lens="afterRain">비 온 뒤 맑음</button>
+          </div>
+        </div>
       </header>
       <p class="poem-explorer-instructions">
-        <span class="poem-explorer-keyboard-instructions">WASD·방향키로 이동 · 화면을 끌거나 Q·R로 둘러보기 · E로 담기</span>
-        <span class="poem-explorer-touch-instructions">화살표로 이동 · 화면을 끌어 둘러보기</span>
+        <span class="poem-explorer-keyboard-instructions">WASD·방향키로 걸어 보고, 화면 속 나무·벤치·물결 가까이 가거나 눌러 보세요.</span>
+        <span class="poem-explorer-touch-instructions">화살표로 걷거나 화면 속 사물을 눌러 보세요. 화면을 끌어 둘러볼 수도 있어요.</span>
       </p>
       <div class="poem-explorer-viewport"></div>
       <div class="poem-explorer-tools">
@@ -44,63 +51,70 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
           <button type="button" class="tool-button" data-move="KeyS" aria-label="뒤로">↓</button>
           <button type="button" class="tool-button" data-move="KeyD" aria-label="오른쪽으로">→</button>
         </div>
-        <p class="poem-explorer-pickup" role="status">빛나는 시어와 영감 쪽지에 가까이 가 보세요.</p>
-        <button type="button" class="button button-primary" data-pickup disabled>소재 담기</button>
+        <p class="poem-explorer-pickup" role="status">공간 속 사물에 가까이 가거나 눌러 비유 씨앗을 만나 보세요.</p>
       </div>
-      <ul class="poem-explorer-items" aria-label="모은 소재" hidden></ul>
+      <section class="poem-scene-card" aria-live="polite" aria-label="비유 씨앗과 마음 질문">
+        <p class="poem-scene-card-kicker">비유 씨앗 · 마음 렌즈</p>
+        <h3 data-scene-seed>천천히 둘러보며 마음이 머무는 장면을 찾아보세요.</h3>
+        <p data-scene-question>어떤 사물이 오늘의 마음과 닮아 있나요?</p>
+        <p class="poem-scene-nudge">${poemMetaphorNudge(writerType)}</p>
+        <label>나만의 한 줄 꽂기<textarea data-scene-line maxlength="160" rows="2" placeholder="떠오른 한 줄을 짧게 적어 보세요."></textarea></label>
+        <button type="button" class="button button-primary" data-scene-launch disabled>이 장면으로 시 짓기</button>
+      </section>
       <div class="poem-explorer-actions"><button type="button" class="button button-secondary" data-finish>시상 카드로 돌아가기</button></div>`
     const viewport = dialog.querySelector('.poem-explorer-viewport')
-    const pickup = dialog.querySelector('[data-pickup]')
     const finish = dialog.querySelector('[data-finish]')
     const status = dialog.querySelector('.poem-explorer-pickup')
-    const list = dialog.querySelector('.poem-explorer-items')
+    const seedLabel = dialog.querySelector('[data-scene-seed]')
+    const questionLabel = dialog.querySelector('[data-scene-question]')
+    const sceneCard = dialog.querySelector('.poem-scene-card')
+    const lineField = dialog.querySelector('[data-scene-line]')
+    const launchButton = dialog.querySelector('[data-scene-launch]')
+    const lensButton = dialog.querySelector('[data-lens-menu]')
+    const lensOptions = dialog.querySelector('.poem-lens-options')
     const canvas = renderer.domElement
     canvas.setAttribute('aria-label', `${world.title} 3D 공간`)
     viewport.append(canvas)
 
     const newItems = []
-    const collected = new Set()
     const keys = new Set()
     const touchKeys = new Set()
     let nearby = null
+    let selected = null
+    let selectedLens = 'dawn'
     let drag = null
 
-    function revealItem({ id, kind, text, model, marker }) {
-      collected.add(id)
-      model.visible = false
-      marker.visible = false
-      const entry = document.createElement('li')
-      const label = document.createElement('strong')
-      label.textContent = `${itemLabels[kind]} · ${text}`
-      const hint = document.createElement('small')
-      hint.textContent = poemMetaphorHint({ id, kind, text })
-      entry.append(label, hint)
-      list.append(entry)
-      list.hidden = false
+    function selectScene(item) {
+      if (!item) return
+      selected = item
+      const content = poemSceneLens(item, themeId)
+      seedLabel.textContent = content.seed
+      questionLabel.textContent = content.question
+      lineField.value = ''
+      launchButton.disabled = false
+      sceneCard.classList.remove('is-awake')
+      void sceneCard.offsetWidth
+      sceneCard.classList.add('is-awake')
+      status.textContent = `${item.text} 곁에 마음이 머물렀어요. 한 줄을 이어 적어 보세요.`
     }
 
-    function updateCounts() {
-      for (const [kind, label] of Object.entries(itemLabels)) {
-        const matching = items.filter(item => item.kind === kind)
-        const count = matching.filter(item => collected.has(item.id)).length
-        dialog.querySelector(`[data-count="${kind}"]`).textContent = `${label} ${count}/${matching.length}`
+    function sendSceneToPoem() {
+      const line = lineField.value.trim()
+      if (!selected) return
+      if (!line) {
+        status.textContent = '내가 떠올린 한 줄을 먼저 적어 주세요.'
+        lineField.focus()
+        return
       }
-    }
-
-    function pickupMessage() {
-      return collected.size === items.length ? '이 공간의 소재를 모두 모았어요.' : '빛나는 시어와 영감 쪽지에 가까이 가 보세요.'
-    }
-
-    function collectNearby() {
-      if (!nearby) return
-      const { id, kind, text } = nearby
-      revealItem(nearby)
-      newItems.push({ id, kind, text, hint: poemMetaphorHint(nearby) })
-      nearby = null
-      pickup.disabled = true
-      finish.textContent = '시상에 담고 돌아가기'
-      updateCounts()
-      status.textContent = collected.size === items.length ? pickupMessage() : `${itemLabels[kind]}를 담았어요. ${text}`
+      const content = poemSceneLens(selected, themeId)
+      newItems.push({
+        id: selected.id,
+        kind: 'word',
+        text: content.seed,
+        hint: content.question,
+        launch: { lens: lensLabels[selectedLens], seed: content.seed, question: content.question, line },
+      })
+      dialog.close()
     }
 
     function canWalk(x, z) {
@@ -125,18 +139,27 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       drag = null
     }
 
-    for (const item of items) {
-      if (knownIds.has(item.id)) revealItem(item)
+    status.textContent = 'WASD·방향키로 걷거나 화면 속 나무·벤치·물결을 눌러 보세요.'
+    lensButton.addEventListener('click', () => {
+      const open = lensOptions.hidden
+      lensOptions.hidden = !open
+      lensButton.setAttribute('aria-expanded', String(open))
+    }, listen)
+    for (const button of lensOptions.querySelectorAll('[data-lens]')) {
+      button.addEventListener('click', () => {
+        selectedLens = button.dataset.lens
+        world.setMoodLens(selectedLens)
+        lensButton.textContent = `오늘의 시적 렌즈 · ${lensLabels[selectedLens]}`
+        lensOptions.hidden = true
+        lensButton.setAttribute('aria-expanded', 'false')
+      }, listen)
     }
-    updateCounts()
-    status.textContent = pickupMessage()
-    pickup.addEventListener('click', collectNearby, listen)
+    launchButton.addEventListener('click', sendSceneToPoem, listen)
     finish.addEventListener('click', () => dialog.close(), listen)
     dialog.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.code === 'KeyE' || movementKeys.has(event.code)) event.preventDefault()
+      if (movementKeys.has(event.code)) event.preventDefault()
       if (movementKeys.has(event.code)) keys.add(event.code)
-      if (event.code === 'KeyE' && !event.repeat) collectNearby()
     }, listen)
     dialog.addEventListener('keyup', event => keys.delete(event.code), listen)
     window.addEventListener('blur', resetInput, listen)
@@ -146,7 +169,25 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 0 || drag) return
       canvas.setPointerCapture(event.pointerId)
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY }
+    }, listen)
+    canvas.addEventListener('pointerup', event => {
+      if (drag?.id !== event.pointerId) return
+      const clicked = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8
+      if (clicked) {
+        const rect = canvas.getBoundingClientRect()
+        let candidate = null
+        let nearestPixels = 58
+        for (const item of items) {
+          const projected = new Vector3(item.x, 0, item.z).project(camera)
+          if (projected.z < -1 || projected.z > 1) continue
+          const x = rect.left + (projected.x + 1) * rect.width / 2
+          const y = rect.top + (1 - projected.y) * rect.height / 2
+          const gap = Math.hypot(event.clientX - x, event.clientY - y)
+          if (gap < nearestPixels) { candidate = item; nearestPixels = gap }
+        }
+        if (candidate) selectScene(candidate)
+      }
     }, listen)
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId) return
@@ -199,13 +240,11 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       const right = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
       if (forward || right) walk(forward, right, moveSpeed * elapsed)
       rain?.update(elapsed, camera.position)
+      world.updateLens(elapsed)
 
       let nearest = null
-      let distance = pickupDistance
-      for (const [index, item] of items.entries()) {
-        if (collected.has(item.id)) continue
-        item.model.position.y = 1.24 + .12 * Math.sin(time * .0028 + index)
-        item.model.rotation.y = time * .0011 + index
+      let distance = sceneDistance
+      for (const item of items) {
         const gap = Math.hypot(camera.position.x - item.x, camera.position.z - item.z)
         if (gap < distance) {
           nearest = item
@@ -214,8 +253,8 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       }
       if (nearby !== nearest) {
         nearby = nearest
-        pickup.disabled = !nearby
-        status.textContent = nearby ? `${itemLabels[nearby.kind]} · ${nearby.text} — ${poemMetaphorHint(nearby)}` : pickupMessage()
+        if (nearby && selected?.id !== nearby.id) selectScene(nearby)
+        else if (!nearby && !selected) status.textContent = '공간 속 사물에 가까이 가거나 눌러 비유 씨앗을 만나 보세요.'
       }
       renderer.render(scene, camera)
     })

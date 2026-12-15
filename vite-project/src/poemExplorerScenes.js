@@ -1,7 +1,7 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight,
   DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, LineBasicMaterial, LineSegments,
-  Mesh, MeshStandardMaterial, OctahedronGeometry, RingGeometry, Scene, TorusGeometry,
+  Mesh, MeshStandardMaterial, RingGeometry, Scene, TorusGeometry,
 } from 'three'
 import { poemSpaceLabels } from './poemExplorerThemes.js'
 
@@ -32,12 +32,12 @@ const themes = {
     bounds: { minX: -12.5, maxX: 12.5, minZ: -11.8, maxZ: 12.8 },
     build: buildPark,
     items: [
-      ['park-wind', 'word', '바람결', 0, 9.55],
-      ['park-shade', 'word', '나뭇잎 그늘', -4.4, 3],
-      ['park-ripple', 'word', '잔물결', 3.1, -6.25],
+      ['park-wind', 'word', '바람결', -4.1, 9.15],
+      ['park-shade', 'word', '나뭇잎 그늘', -7.1, 4.8],
+      ['park-ripple', 'word', '잔물결', 3.8, -3.4],
       ['park-cloud-shade', 'word', '구름이 건넨 그늘', 8.2, 2.2],
-      ['park-bench-note', 'note', '빈 벤치에 오래 머문 온도를 한 낱말로 적어 보세요.', 4.6, 4.4],
-      ['park-leaf-note', 'note', '바람에 움직이는 잎을 보며 다시 들려주고 싶은 말을 골라 보세요.', -4.1, -7.4],
+      ['park-bench-note', 'note', '빈 벤치에 오래 머문 온도를 한 낱말로 적어 보세요.', 5.3, 5.7],
+      ['park-leaf-note', 'note', '바람에 움직이는 잎을 보며 다시 들려주고 싶은 말을 골라 보세요.', 0, .3],
     ],
   },
   playground: {
@@ -334,9 +334,13 @@ function createRain(scene) {
   const lines = new LineSegments(geometry, material)
   lines.frustumCulled = false
   scene.add(lines)
+  let targetOpacity = .55
 
   return {
     update(elapsed, cameraPosition) {
+      material.opacity += (targetOpacity - material.opacity) * Math.min(1, elapsed * 2.5)
+      if (targetOpacity > .01) lines.visible = true
+      else if (material.opacity < .025) lines.visible = false
       lines.position.set(cameraPosition.x, 0, cameraPosition.z)
       for (let index = 0; index < positions.length; index += 6) {
         const x = positions[index] + .95 * elapsed
@@ -349,6 +353,7 @@ function createRain(scene) {
       }
       position.needsUpdate = true
     },
+    setAfterRain(value) { targetOpacity = value ? 0 : .55 },
     dispose() {
       geometry.dispose()
       material.dispose()
@@ -364,7 +369,8 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   const scene = new Scene()
   scene.background = new Color(sky)
   scene.fog = new Fog(sky, 13, 35)
-  scene.add(new HemisphereLight(0xfff6e6, 0xa1a88a, 2.2))
+  const ambient = new HemisphereLight(0xfff6e6, 0xa1a88a, 2.2)
+  scene.add(ambient)
   const sunlight = new DirectionalLight(0xffe9c0, hasRain ? 1.25 : 2.0)
   sunlight.position.set(-4, 9, 6)
   scene.add(sunlight)
@@ -374,7 +380,6 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
     cylinder: new CylinderGeometry(.5, .5, 1, 12),
     shade: new CylinderGeometry(.26, .5, 1, 16),
     round: new IcosahedronGeometry(.5, 1),
-    gem: new OctahedronGeometry(.5),
     circle: new CircleGeometry(.5, 32),
   }
   if (themeId === 'playground') {
@@ -412,25 +417,46 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
 
   theme.build({ box, shape, group, ellipse, ring, obstacle }, hasRain)
   const rain = hasRain ? createRain(scene) : null
-  const items = (hasRain ? theme.rainItems : theme.items).map(([id, kind, text, x, z]) => {
-    const model = group(x, 1.24, z)
-    if (kind === 'word') {
-      shape('gem', 0, 0, 0, .51, .72, .51, 0xe2a949, model)
-      shape('gem', .33, .21, 0, .15, .22, .15, 0xf3ce79, model)
-    } else {
-      box(0, 0, 0, .61, .43, .09, 0x6d926e, model)
-      for (const side of [-1, 1]) {
-        box(0, 0, side * .052, .44, .31, .018, 0xeaf2d6, model)
-        box(0, -.015, side * .067, .26, .026, .013, 0x82a37a, model)
-      }
+  const items = (hasRain ? theme.rainItems : theme.items).map(([id, kind, text, x, z]) => ({ id, kind, text, x, z }))
+  const lensPalettes = {
+    dawn: { background: 0xd8e4df, fog: 0xd8e4df, near: 13, far: 35, ambient: 0xeff4e8, ground: 0x9bab96, light: 0xffefd3, intensity: 1.55 },
+    sunset: { background: 0xe9c9aa, fog: 0xe9c9aa, near: 10, far: 31, ambient: 0xffe1c1, ground: 0xb28d70, light: 0xffbd82, intensity: 2.0 },
+    afterRain: { background: 0xc9e2e0, fog: 0xc9e2e0, near: 16, far: 40, ambient: 0xe2f2e7, ground: 0x88aa9e, light: 0xfff4d9, intensity: 2.15 },
+  }
+  let currentLens = 'dawn'
+  let lensTransition = null
+  function setLens(id) {
+    if (!lensPalettes[id]) return
+    currentLens = id
+    const palette = lensPalettes[id]
+    rain?.setAfterRain(id === 'afterRain')
+    lensTransition = {
+      elapsed: 0,
+      from: { background: scene.background.clone(), fog: scene.fog.color.clone(), fogNear: scene.fog.near, fogFar: scene.fog.far, ambientSky: ambient.color.clone(), ambientGround: ambient.groundColor.clone(), light: sunlight.color.clone(), intensity: sunlight.intensity },
+      to: palette,
     }
-    const marker = ellipse(x, .024, z, .68, .68, kind === 'word' ? 0xe3c28a : 0xa8bd96)
-    return { id, kind, text, x, z, model, marker }
-  })
+  }
+  function updateLens(elapsed) {
+    if (!lensTransition) return
+    lensTransition.elapsed = Math.min(1, lensTransition.elapsed + elapsed / .9)
+    const progress = lensTransition.elapsed * lensTransition.elapsed * (3 - 2 * lensTransition.elapsed)
+    const { from, to } = lensTransition
+    scene.background.copy(from.background).lerp(new Color(to.background), progress)
+    scene.fog.color.copy(from.fog).lerp(new Color(to.fog), progress)
+    scene.fog.near = from.fogNear + (to.near - from.fogNear) * progress
+    scene.fog.far = from.fogFar + (to.far - from.fogFar) * progress
+    ambient.color.copy(from.ambientSky).lerp(new Color(to.ambient), progress)
+    ambient.groundColor.copy(from.ambientGround).lerp(new Color(to.ground), progress)
+    sunlight.color.copy(from.light).lerp(new Color(to.light), progress)
+    sunlight.intensity = from.intensity + (to.intensity - from.intensity) * progress
+    if (progress >= 1) lensTransition = null
+  }
+  const setMoodLens = id => setLens(id)
+  setLens(currentLens)
 
   return {
     title: hasRain ? '비 오는 운동장' : poemSpaceLabels[themeId],
-    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain,
+    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens,
     dispose() {
       rain?.dispose()
       for (const geometry of Object.values(geometries)) geometry.dispose()

@@ -383,14 +383,16 @@ async function explorePoemSpace(theme, rainy) {
   try {
     const { openPoemExplorer } = await import('./poemExplorer.js')
     if (signal.aborted) return
-    const items = await openPoemExplorer(theme, { knownIds: draft.collectedIds, signal, rainy })
+    const items = await openPoemExplorer(theme, { signal, rainy, writerType: state.writerType })
     if (signal.aborted || state.poemCards !== draft) return
     status.textContent = poemExplorerSummary()
     if (!items.length) return
 
-    const words = items.filter(item => item.kind === 'word').map(item => item.text)
+    const launchItem = items.find(item => item.launch)
+    const words = items.filter(item => item.kind === 'word' && !item.launch).map(item => item.text)
     const notes = items.filter(item => item.kind === 'note').map(item => `영감 쪽지 · ${item.text}`)
-    const material = [...(words.length ? [words.join(', ')] : []), ...notes].join('\n')
+    const launchMaterial = launchItem ? [`시적 시간대 · ${launchItem.launch.lens}`, `비유 씨앗 · ${launchItem.launch.seed}`, launchItem.launch.line].join('\n') : ''
+    const material = [...(words.length ? [words.join(', ')] : []), ...notes, launchMaterial].filter(Boolean).join('\n')
     const field = app.querySelector('#poem-free-prompt')
     if (field.value && !field.value.endsWith('\n')) field.value += '\n'
     field.value += material
@@ -401,6 +403,16 @@ async function explorePoemSpace(theme, rainy) {
     }
     renderPoemMetaphorLauncher()
     status.textContent = `소재 ${items.length}개를 자유 시상에 담았어요. ${poemExplorerSummary()}`
+    if (launchItem) {
+      const current = state.poemDraft.body
+      state.poemDraft.body = current ? `${current}${current.endsWith('\n') ? '' : '\n'}${launchItem.launch.line}` : launchItem.launch.line
+      state.poemMetaphorPending = `시적 시간대: ${launchItem.launch.lens}\n비유 씨앗: ${launchItem.launch.seed}\n내 한 줄: ${launchItem.launch.line}\n마음 질문: ${launchItem.launch.question}\n\n이 장면과 내 한 줄을 바탕으로, 답을 대신 쓰지 말고 내가 시를 이어 쓸 수 있도록 생각을 여는 질문을 해 줘.`
+      state.poemMetaphorNotice = `‘${launchItem.launch.lens}’의 비유 씨앗과 한 줄을 시 쓰기·책책이 화면으로 가져왔어요.`
+      state.poemHelperOpen = true
+      state.view = 'poem-write'
+      render()
+      app.querySelector('#poem-body')?.focus({ preventScroll: true })
+    }
   } catch {
     if (signal.aborted) return
     status.classList.add('is-error')

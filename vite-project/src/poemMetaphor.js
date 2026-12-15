@@ -39,3 +39,21 @@ export function poemMetaphorNudge(type) {
 export function poemMetaphorLine(item) {
   return item.kind === 'word' ? `“${item.text}”처럼 ` : `${item.text}\n`
 }
+
+export function poemSceneLens(item, themeId) {
+  const parkScenes = {
+    'park-wind': ['바람의 편지를 받아 적는 초록 손바닥', '지금 바람이 네게 어떤 말을 건네고 있나요?'],
+    'park-shade': ['나뭇잎 사이로 잠시 숨는 작은 그늘', '오늘 잠시 쉬어가고 싶었던 순간은 언제였나요?'],
+    'park-ripple': ['하늘의 마음을 몰래 비추는 거울', '네 마음속에 지금 어떤 풍경이 비치고 있나요?'],
+    'park-bench-note': ['발걸음이 잠시 숨을 고르는 나무 의자', '오늘 잠시 쉬어가고 싶었던 순간은 언제였나요?'],
+    'park-leaf-note': ['내 뒤를 조용히 따라오는 또 하나의 나', '혼자 걷던 길에서 떠올린 생각은 무엇인가요?'],
+  }
+  if (themeId === 'park' && parkScenes[item.id]) {
+    const [seed, question] = parkScenes[item.id]
+    return { seed, question }
+  }
+  return {
+    seed: item.kind === 'note' ? item.text : `“${item.text}”처럼 마음에 남은 장면`,
+    question: poemMetaphorHint(item).replace(/[.!?]$/, '?'),
+  }
+}
