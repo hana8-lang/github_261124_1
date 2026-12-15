@@ -97,7 +97,7 @@ export function watchTeacherStudents(user, onChange, onError) {
   requireAdmin(user)
   return onSnapshot(collection(db, 'users'), snapshot => onChange(snapshot.docs
     .filter(item => !isDemoUser({ uid: item.id }))
-    .map(item => ({ uid: item.id, studentNumber: item.data().studentNumber }))), onError)
+    .map(item => ({ uid: item.id, studentNumber: item.data().studentNumber, writerType: ['A', 'B', 'C'].includes(item.data().writerType) ? item.data().writerType : null }))), onError)
 }
 
 export async function sanitizeClassRoster(user) {

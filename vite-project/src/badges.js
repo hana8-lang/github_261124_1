@@ -1,6 +1,6 @@
 export const BADGE_CATALOG = [
   { id: 'seedling-poet', name: '새싹 시인', desc: '인성보감과 함께 자라나는 모든 학생의 기본 뱃지예요.', accentColor: '#71866a', iconType: 'sprout', isDefault: true },
-  { id: 'heart-poet', name: '마음 시인', desc: '마음을 담은 시를 꾸준히 나눈 학생에게 주는 뱃지예요.', accentColor: '#b78370', iconType: 'laurel', isDefault: false },
+  { id: 'heart-poet', name: '마음 시인', desc: '시를 쓰고 고쳐 쓰는 과정에서 꾸준히 노력하고, 퇴고를 통해 생각과 표현이 성장한 학생에게 주는 뱃지예요. 시 창작·수정 기록은 과정중심평가와 수업 성찰의 근거로 활용할 수 있어요.', accentColor: '#b78370', iconType: 'laurel', isDefault: false },
   { id: 'korea-university', name: '고려대', desc: '고려대학교의 상징을 담은 응원 뱃지예요.', accentColor: '#a34a55', iconType: 'shield', isDefault: false },
   { id: 'yonsei-university', name: '연세대', desc: '연세대학교의 상징을 담은 응원 뱃지예요.', accentColor: '#6e8da8', iconType: 'laurel', isDefault: false },
   { id: 'oxford', name: '옥스퍼드', desc: '새로운 배움과 탐구를 응원하는 뱃지예요.', accentColor: '#786c91', iconType: 'cap', isDefault: false },

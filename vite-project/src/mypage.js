@@ -3,6 +3,7 @@ import './mypage.css'
 import './studentNumber.css'
 import './badges.css'
 import './poemRankings.css'
+import './poemDisplay.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, DEMO_STUDENT_NAME, isDemoUser } from './firebaseConfig.js'
 import { studentLabel } from './accountIdentity.js'
@@ -13,6 +14,7 @@ import { watchMyPoemRankings } from './poemRankRepository.js'
 import { isOriginalPoem, poemRankBadges, rankingForPoem } from './poemRankings.js'
 import { activityDrawingUrl } from './activityDrawing.js'
 import { poemHelperName } from './poemBrainstorm.js'
+import { poemDisplayText } from './poemDisplay.js'
 
 const app = document.querySelector('#mypage-app')
 let stopActivities = () => {}
@@ -65,7 +67,7 @@ function render() {
       ['고른 이유와 나의 생각', fields.reflection],
     ].filter(([, value]) => value).map(([label, value]) => `<p class="archive-note"><strong>${safe(label)}</strong> ${safe(value)}</p>`).join('') : ''
     return `<article class="archive-card"><time datetime="${safe(record.activityDate || '')}">${record.activityDate ? '활동일 · ' : ''}${safe(dateLabel(record))}</time><span class="category-pill category-${safe(record.category || 'other')}">${safe(isScrap ? '기존 시 스크랩' : record.categoryLabel || record.category || '활동')}</span>
-      <div class="poem-ranked-title"><h3>${safe(title)}</h3>${poemRankBadges(rank)}</div>${notes}${body ? `<p class="archive-body">${safe(body)}</p>` : ''}
+      <div class="poem-ranked-title"><h3>${safe(title)}</h3>${poemRankBadges(rank)}</div>${notes}${body ? `<p class="archive-body ${record.category === 'poem' ? 'archive-poem-body' : ''}">${safe(record.category === 'poem' ? poemDisplayText(body) : body)}</p>` : ''}
       ${drawing ? `<img class="archive-image" src="${safe(drawing)}" alt="${safe(title)} 그림" loading="lazy">` : ''}
       <details><summary>비계 대화 ${Array.isArray(record.conversation) ? record.conversation.length : 0}개 보기</summary><div class="record-conversation">${(record.conversation || []).map(message => `<div class="message ${message.role === 'assistant' ? 'bot-message' : 'user-message'}"><span class="message-name">${message.role === 'assistant' ? helper : '나'}</span><p>${safe(message.text)}</p></div>`).join('') || '<p class="small-note">저장된 대화가 없어요.</p>'}</div></details></article>`
   }).join('') : '<div class="empty-state"><span>✿</span><p>아직 저장한 활동이 없어요.<br>첫 기록을 남겨 볼까요?</p><a class="button button-primary" href="/student.html?category=poem">시 쓰기 시작하기</a></div>'

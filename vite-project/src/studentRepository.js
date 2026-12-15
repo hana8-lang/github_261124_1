@@ -53,10 +53,26 @@ function writeStudentProfile(user, selectedNumber) {
     }
     const number = isClassAttendanceNumber(savedNumber) ? savedNumber : selectedNumber
     const data = { uid: user.uid, ...(number ? { studentNumber: number } : {}) }
-    transaction.set(userRef, { ...data, lastLoginAt: serverTimestamp() })
+    const writerType = profile.data()?.writerType
+    transaction.set(userRef, { ...data, ...(writerType === 'A' || writerType === 'B' || writerType === 'C' ? { writerType } : {}), lastLoginAt: serverTimestamp() })
     transaction.set(directoryRef, { ...data, publicRoster: true, updatedAt: serverTimestamp() })
     return number
   })
+}
+
+export async function saveWriterType(user, writerType) {
+  requireUser(user)
+  if (isDemoUser(user)) throw Object.assign(new Error('체험 계정에서는 유형을 저장할 수 없어요.'), { code: 'app/demo-account' })
+  if (!['A', 'B', 'C'].includes(writerType)) throw Object.assign(new Error('시인 유형을 확인해 주세요.'), { code: 'app/invalid-writer-type' })
+  await setDoc(doc(db, 'users', user.uid), { writerType }, { merge: true })
+}
+
+export async function getMyWriterType(user) {
+  requireUser(user)
+  if (isDemoUser(user)) return null
+  const snapshot = await getDoc(doc(db, 'users', user.uid))
+  const writerType = snapshot.data()?.writerType
+  return ['A', 'B', 'C'].includes(writerType) ? writerType : null
 }
 
 function classRoster(...conditions) {

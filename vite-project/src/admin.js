@@ -8,6 +8,7 @@ import { auth, isAdminUser, isDemoUser } from './firebaseConfig.js'
 import { studentCode, studentLabel } from './accountIdentity.js'
 import { categoryNames, deleteTeacherRecord, filterTeacherRecords, markTeacherActivityReviewed, publishExistingPassedPoems, sanitizeClassRoster, setStudentBadge, setTeacherActivityPass, teacherErrorMessage, watchTeacherBadges, watchTeacherRecords, watchTeacherStudents } from './teacherRepository.js'
 import { BADGE_CATALOG, renderBadge, studentBadgeIds } from './badges.js'
+import { WRITER_RESULTS } from './writerType.js'
 import { poemHelperName } from './poemBrainstorm.js'
 import { mountClassFeaturePanel } from './classFeaturePanel.js'
 import { sanitizeLegacyRoleBoard } from './rolesRepository.js'
@@ -131,11 +132,12 @@ function renderRecords() {
       const badge = state.badges.find(item => item.uid === student.uid)
       const ids = studentBadgeIds(badge)
       const shelf = ids.map(id => renderBadge(id, { compact: true })).join('')
+      const writerType = WRITER_RESULTS[student.writerType]?.teacher || '미진단'
       const controls = BADGE_CATALOG.filter(definition => !definition.isDefault).map(definition => {
         const hasBadge = ids.includes(definition.id)
         return `<button class="tool-button" type="button" title="${safe(definition.desc)}" aria-pressed="${hasBadge}" data-badge-uid="${safe(student.uid)}" data-badge-id="${safe(definition.id)}" data-badge-enabled="${hasBadge ? 'true' : 'false'}">${hasBadge ? `${safe(definition.name)} 회수` : `${safe(definition.name)} 부여`}</button>`
       }).join('')
-      return `<article class="badge-admin-row"><span class="badge-student-details"><strong>${safe(ownerLabel(student))}</strong><small>${safe(studentCode(student.uid))}</small><span class="badge-shelf">${shelf}</span></span><span class="badge-admin-controls">${controls}</span></article>`
+      return `<article class="badge-admin-row"><span class="badge-student-details"><strong>${safe(ownerLabel(student))}</strong><small>${safe(studentCode(student.uid))}</small><span class="writer-type-teacher-tag">${safe(writerType)}</span><span class="badge-shelf">${shelf}</span></span><span class="badge-admin-controls">${controls}</span></article>`
     }).join('') : '<p class="small-note">활동을 기록한 학생이 표시됩니다.</p>'
   }
   app.querySelector('#stat-total').textContent = state.records.length

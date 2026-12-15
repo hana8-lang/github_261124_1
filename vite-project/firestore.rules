@@ -55,10 +55,11 @@ service cloud.firestore {
     function validStudentProfile(studentUid) {
       let data = request.resource.data;
       return isClassMember() && request.auth.uid == studentUid
-        && data.keys().hasOnly(['uid', 'lastLoginAt', 'studentNumber'])
+        && data.keys().hasOnly(['uid', 'lastLoginAt', 'studentNumber', 'writerType'])
         && data.uid == studentUid
         && data.lastLoginAt == request.time
-        && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+        && (!('studentNumber' in data) || data.studentNumber in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61])
+        && (!('writerType' in data) || data.writerType in ['A', 'B', 'C']);
     }
     function validClassDirectoryProfile(studentUid) {
       let data = request.resource.data;
@@ -86,7 +87,8 @@ service cloud.firestore {
       allow read: if isAdmin() || (isClassMember() && request.auth.uid == studentUid);
       allow create: if validStudentProfile(studentUid);
       allow update: if validStudentProfile(studentUid)
-        && (!('studentNumber' in resource.data) || request.resource.data.studentNumber == resource.data.studentNumber);
+        && (!('studentNumber' in resource.data) || request.resource.data.studentNumber == resource.data.studentNumber)
+        && (!('writerType' in resource.data) || request.resource.data.writerType == resource.data.writerType);
       allow delete: if isAdmin();
     }
     // Only the sanitized roster can be queried by classmates. Legacy profiles stay private.

@@ -1,8 +1,10 @@
 import './styles.css'
 import './anthology.css'
+import './poemDisplay.css'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth, isDemoUser } from './firebaseConfig.js'
 import { watchClassAnthology } from './anthologyRepository.js'
+import { poemDisplayText } from './poemDisplay.js'
 
 const app = document.querySelector('#anthology-app')
 const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
@@ -33,7 +35,7 @@ function render() {
       <h2>${safe(poem.title || '제목 없는 시')}</h2>
       <p class="anthology-byline">${Number.isInteger(poem.studentNumber) ? `${safe(poem.studentNumber)}번 학생` : '우리 반 친구'}${dateLabel(poem.createdAt) ? ` · ${safe(dateLabel(poem.createdAt))}` : ''}</p>
       ${image}
-      <div class="anthology-poem">${safe(poem.body)}</div>
+      <div class="anthology-poem">${safe(poemDisplayText(poem.body))}</div>
       <span class="anthology-flourish" aria-hidden="true">✿</span>
     </article>`
   app.innerHTML = `<header class="topbar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">보</span><span>인성보감</span></a><nav class="student-nav"><a href="/student.html">시 노트북</a><a href="/sharedBoard.html">나눔 게시판</a></nav></header>

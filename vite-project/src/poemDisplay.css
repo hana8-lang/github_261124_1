@@ -1,0 +1,7 @@
+.archive-card:has(.archive-poem-body){padding:clamp(22px,5vw,36px);border-color:#e8e2d4;border-radius:20px;background:linear-gradient(145deg,#fffefa,#faf8f0);box-shadow:0 8px 24px #514a3510}
+.archive-poem-body{margin:20px 0 4px;padding:18px clamp(15px,4vw,28px);border-radius:14px;background:#f8f7f1;color:#4d5148;font:15px/2.35 'Gowun Batang','Gowun Dodum',serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.anthology-book{border-radius:20px;background:linear-gradient(145deg,#fffefa,#f8f6ee);box-shadow:0 14px 34px #514a3514}
+.anthology-page{max-width:680px;padding:clamp(18px,4vw,38px);border:1px solid #eeeadf;border-radius:18px;background:#fffefa;box-shadow:0 8px 24px #514a350d}
+.anthology-page h2{padding-bottom:12px;border-bottom:1px solid #eee9de}
+.anthology-poem{padding:12px clamp(8px,3vw,24px);line-height:2.5;overflow-wrap:anywhere}
+@media(max-width:560px){.anthology-page{padding:16px 10px}.anthology-poem{padding:8px 4px;line-height:2.35}.archive-poem-body{font-size:14px;line-height:2.2}}
