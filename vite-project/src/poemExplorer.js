@@ -28,8 +28,6 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     const camera = new PerspectiveCamera(62, 1, .08, 50)
     camera.position.set(start.x, 1.57, start.z)
     camera.rotation.order = 'YXZ'
-    let cameraYawOffset = 0
-    let cameraPitchOffset = 0
 
     dialog.innerHTML = `
       <header class="poem-explorer-header">
@@ -40,8 +38,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         </div>
       </header>
       <p class="poem-explorer-instructions">
-        <span class="poem-explorer-keyboard-instructions">WASD·방향키로 걸어 보고, 화면 속 나무·벤치·물결 가까이 가거나 눌러 보세요.</span>
-        <span class="poem-explorer-touch-instructions">화살표로 걷거나 화면 속 사물을 눌러 보세요. 화면을 끌어 둘러볼 수도 있어요.</span>
+        <span class="poem-explorer-keyboard-instructions">드래그나 방향키로 공간을 둘러보고, 화면 속 물체·장면을 눌러 보세요.</span>
+        <span class="poem-explorer-touch-instructions">화면을 드래그하거나 방향 버튼으로 공간을 둘러보고, 물체·장면을 눌러 보세요.</span>
       </p>
       <div class="poem-explorer-viewport"></div>
       <div class="poem-explorer-tools">
@@ -162,33 +160,10 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       const magnitude = Math.hypot(forward, right) || 1
       const dx = (Math.cos(yaw) * right - Math.sin(yaw) * forward) * distance / magnitude
       const dz = (-Math.sin(yaw) * right - Math.cos(yaw) * forward) * distance / magnitude
-      world.moveCompanion(dx, dz)
-    }
-
-    function canPlaceCamera(x, z) {
-      if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false
-      return !obstacles.some(obstacle => Math.abs(x - obstacle.x) < obstacle.width / 2 + .26 &&
-        Math.abs(z - obstacle.z) < obstacle.depth / 2 + .26)
-    }
-
-    function followCompanion(elapsed) {
-      const pose = world.getCompanionPose()
-      const viewYaw = pose.yaw - Math.PI + cameraYawOffset
-      let followDistance = 3.25
-      while (followDistance > 1.65 && !canPlaceCamera(
-        pose.x + Math.sin(viewYaw) * followDistance * Math.cos(cameraPitchOffset),
-        pose.z + Math.cos(viewYaw) * followDistance * Math.cos(cameraPitchOffset),
-      )) followDistance -= .4
-      const horizontalDistance = followDistance * Math.cos(cameraPitchOffset)
-      const cameraTarget = new Vector3(pose.x + Math.sin(viewYaw) * horizontalDistance,
-        pose.y + 2.45 + Math.sin(cameraPitchOffset) * followDistance,
-        pose.z + Math.cos(viewYaw) * horizontalDistance)
-      camera.position.lerp(cameraTarget, Math.min(1, elapsed * 8))
-      camera.lookAt(
-        pose.x - Math.sin(viewYaw) * 1.35,
-        pose.y + 1.05 + Math.sin(cameraPitchOffset) * 1.4,
-        pose.z - Math.cos(viewYaw) * 1.35,
-      )
+      const nextX = camera.position.x + dx
+      const nextZ = camera.position.z + dz
+      if (canWalk(nextX, camera.position.z)) camera.position.x = nextX
+      if (canWalk(camera.position.x, nextZ)) camera.position.z = nextZ
     }
 
     function resetInput() {
@@ -199,7 +174,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     dialog.addEventListener('close', resetInput, listen)
     dialog.addEventListener('cancel', resetInput, listen)
 
-    status.textContent = 'WASD·방향키로 걷거나 화면 속 나무·벤치·물결을 눌러 보세요.'
+    status.textContent = '드래그나 방향키로 공간을 둘러보고, 화면 속 물체·장면을 눌러 보세요.'
     for (const button of styleButtons) {
       button.addEventListener('click', () => {
         world.setVisualStyle(button.dataset.style)
@@ -255,8 +230,9 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     }, listen)
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId) return
-      cameraYawOffset -= (event.clientX - drag.x) * .005
-      cameraPitchOffset = Math.max(-.28, Math.min(.35, cameraPitchOffset + (event.clientY - drag.y) * .003))
+      camera.rotation.y -= (event.clientX - drag.x) * .005
+      const pitch = camera.rotation.x - (event.clientY - drag.y) * .005
+      camera.rotation.x = Math.max(-1.1, Math.min(1.1, pitch))
       drag.x = event.clientX
       drag.y = event.clientY
     }, listen)
@@ -304,8 +280,6 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       rain?.update(elapsed, camera.position)
       world.updateLens(elapsed)
       world.updateSeeds(time)
-      world.updateCompanion(elapsed)
-      followCompanion(elapsed)
 
       let nearest = null
       let distance = sceneDistance

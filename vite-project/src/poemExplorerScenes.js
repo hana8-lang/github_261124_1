@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight,
   DynamicDrawUsage, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, RingGeometry, Scene, SphereGeometry, TorusGeometry,
+  Mesh, MeshStandardMaterial, RepeatWrapping, RingGeometry, Scene, SphereGeometry, TorusGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { poemSpaceLabels } from './poemExplorerThemes.js'
@@ -403,18 +403,6 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   clayTexture.wrapT = RepeatWrapping
   clayTexture.repeat.set(2, 2)
   clayTexture.needsUpdate = true
-  const shadowSize = 32
-  const shadowPixels = new Uint8Array(shadowSize * shadowSize * 4)
-  for (let y = 0; y < shadowSize; y += 1) {
-    for (let x = 0; x < shadowSize; x += 1) {
-      const distance = Math.hypot((x - 15.5) / 15.5, (y - 15.5) / 15.5)
-      const offset = (y * shadowSize + x) * 4
-      shadowPixels.set([255, 255, 255, Math.round(Math.max(0, 1 - distance) ** 2 * 150)], offset)
-    }
-  }
-  const shadowTexture = new DataTexture(shadowPixels, shadowSize, shadowSize)
-  shadowTexture.needsUpdate = true
-  const companionShadowMaterial = new MeshBasicMaterial({ color: 0x445043, map: shadowTexture, transparent: true, depthWrite: false, toneMapped: false })
   const obstacles = []
   function shape(name, x, y, z, width, height, depth, color, parent = scene) {
     if (!materials.has(color)) materials.set(color, new MeshStandardMaterial({ color, roughness: .96, metalness: 0, bumpMap: clayTexture, bumpScale: .012 }))
@@ -482,61 +470,6 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
       seed.scale.setScalar(.94 + breath * .1)
       core.material.emissiveIntensity = .06 + breath * .12
     }
-  }
-  const companion = group(0, 0, theme.start.z - 3.1)
-  const companionShadow = new Mesh(geometries.circle, companionShadowMaterial)
-  companionShadow.rotation.x = -Math.PI / 2
-  companionShadow.scale.set(1.25, .62, 1)
-  companionShadow.position.y = .012
-  scene.add(companionShadow)
-  shape('box', 0, .68, 0, .78, .86, .25, 0x70866b, companion)
-  shape('box', 0, .7, .145, .59, .66, .045, 0xf4ead4, companion)
-  shape('box', -.355, .68, .16, .07, .77, .07, 0x8da17c, companion)
-  shape('round', -.13, .78, .19, .075, .095, .05, 0x35423a, companion)
-  shape('round', .13, .78, .19, .075, .095, .05, 0x35423a, companion)
-  shape('round', -.23, .61, .19, .075, .045, .035, 0xd89f84, companion)
-  shape('round', .23, .61, .19, .075, .045, .035, 0xd89f84, companion)
-  const leftFoot = shape('cylinder', -.18, .13, 0, .14, .28, .14, 0x56684f, companion)
-  const rightFoot = shape('cylinder', .18, .13, 0, .14, .28, .14, 0x56684f, companion)
-  const leftArm = shape('cylinder', -.48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
-  const rightArm = shape('cylinder', .48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
-  let companionYaw = Math.PI
-  let companionPhase = 0
-  let companionMoving = false
-  companion.rotation.y = companionYaw
-  function moveCompanion(dx, dz) {
-    const beforeX = companion.position.x
-    const beforeZ = companion.position.z
-    const canOccupy = (x, z) => x >= theme.bounds.minX + .4 && x <= theme.bounds.maxX - .4 &&
-      z >= theme.bounds.minZ + .4 && z <= theme.bounds.maxZ - .4 &&
-      !obstacles.some(obstacle => Math.abs(x - obstacle.x) < obstacle.width / 2 + .4 && Math.abs(z - obstacle.z) < obstacle.depth / 2 + .4)
-    if (canOccupy(beforeX + dx, beforeZ)) companion.position.x += dx
-    if (canOccupy(companion.position.x, beforeZ + dz)) companion.position.z += dz
-    const movedX = companion.position.x - beforeX
-    const movedZ = companion.position.z - beforeZ
-    if (Math.hypot(movedX, movedZ) > .0001) {
-      companionYaw = Math.atan2(movedX, movedZ)
-      companionMoving = true
-    }
-    return { x: companion.position.x, z: companion.position.z }
-  }
-  function getCompanionPose() {
-    return { x: companion.position.x, y: companion.position.y, z: companion.position.z, yaw: companion.rotation.y }
-  }
-  function updateCompanion(elapsed) {
-    const angle = Math.atan2(Math.sin(companionYaw - companion.rotation.y), Math.cos(companionYaw - companion.rotation.y))
-    companion.rotation.y += angle * Math.min(1, elapsed * 8)
-    if (companionMoving) companionPhase += elapsed * 11
-    else companionPhase *= Math.max(0, 1 - elapsed * 10)
-    const swing = Math.sin(companionPhase) * .16 * (companionMoving ? 1 : Math.min(1, companionPhase * 2))
-    companion.position.y = .035 + (companionMoving ? .025 * Math.abs(Math.sin(companionPhase)) : 0)
-    companionShadow.position.x = companion.position.x
-    companionShadow.position.z = companion.position.z
-    leftFoot.rotation.z = swing
-    rightFoot.rotation.z = -swing
-    leftArm.rotation.z = -rightFoot.rotation.z * .65
-    rightArm.rotation.z = -leftFoot.rotation.z * .65
-    companionMoving = false
   }
   const lensPalettes = {
     dawn: { background: 0xd8e4df, fog: 0xd8e4df, near: 13, far: 35, ambient: 0xeff4e8, ground: 0x9bab96, light: 0xffefd3, intensity: 1.55 },
@@ -620,16 +553,14 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
 
   return {
     title: hasRain ? '비 오는 운동장' : poemSpaceLabels[themeId],
-    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion, moveCompanion, getCompanionPose, updateSeeds,
+    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateSeeds,
     dispose() {
       rain?.dispose()
       for (const geometry of Object.values(geometries)) geometry.dispose()
       for (const geometry of customGeometries) geometry.dispose()
       for (const material of materials.values()) material.dispose()
       for (const material of seedMaterials) material.dispose()
-      companionShadowMaterial.dispose()
       clayTexture.dispose()
-      shadowTexture.dispose()
       scene.clear()
     },
   }
