@@ -500,9 +500,10 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   const rightFoot = shape('cylinder', .18, .13, 0, .14, .28, .14, 0x56684f, companion)
   const leftArm = shape('cylinder', -.48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
   const rightArm = shape('cylinder', .48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
-  let companionYaw = 0
+  let companionYaw = Math.PI
   let companionPhase = 0
   let companionMoving = false
+  companion.rotation.y = companionYaw
   function moveCompanion(dx, dz) {
     const beforeX = companion.position.x
     const beforeZ = companion.position.z
@@ -517,6 +518,10 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
       companionYaw = Math.atan2(movedX, movedZ)
       companionMoving = true
     }
+    return { x: companion.position.x, z: companion.position.z }
+  }
+  function getCompanionPose() {
+    return { x: companion.position.x, y: companion.position.y, z: companion.position.z, yaw: companion.rotation.y }
   }
   function updateCompanion(elapsed) {
     const angle = Math.atan2(Math.sin(companionYaw - companion.rotation.y), Math.cos(companionYaw - companion.rotation.y))
@@ -615,7 +620,7 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
 
   return {
     title: hasRain ? '비 오는 운동장' : poemSpaceLabels[themeId],
-    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion, moveCompanion, updateSeeds,
+    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion, moveCompanion, getCompanionPose, updateSeeds,
     dispose() {
       rain?.dispose()
       for (const geometry of Object.values(geometries)) geometry.dispose()

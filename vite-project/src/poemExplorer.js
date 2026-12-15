@@ -5,7 +5,7 @@ import { renderBadge } from './badges.js'
 
 const sceneDistance = 2.65
 const moveSpeed = 3.6
-const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'KeyQ', 'KeyR'])
+const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const lensLabels = { dawn: '이른 아침의 고요', sunset: '노을 지는 오후', afterRain: '비 온 뒤 맑음' }
 
 export async function openPoemExplorer(themeId, { signal, rainy = false, writerType = null }) {
@@ -28,6 +28,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     const camera = new PerspectiveCamera(62, 1, .08, 50)
     camera.position.set(start.x, 1.57, start.z)
     camera.rotation.order = 'YXZ'
+    let cameraYawOffset = 0
+    let cameraPitchOffset = 0
 
     dialog.innerHTML = `
       <header class="poem-explorer-header">
@@ -160,12 +162,33 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       const magnitude = Math.hypot(forward, right) || 1
       const dx = (Math.cos(yaw) * right - Math.sin(yaw) * forward) * distance / magnitude
       const dz = (-Math.sin(yaw) * right - Math.cos(yaw) * forward) * distance / magnitude
-      const { position } = camera
-      const beforeX = position.x
-      const beforeZ = position.z
-      if (canWalk(position.x + dx, position.z)) position.x += dx
-      if (canWalk(position.x, position.z + dz)) position.z += dz
-      world.moveCompanion(position.x - beforeX, position.z - beforeZ)
+      world.moveCompanion(dx, dz)
+    }
+
+    function canPlaceCamera(x, z) {
+      if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false
+      return !obstacles.some(obstacle => Math.abs(x - obstacle.x) < obstacle.width / 2 + .26 &&
+        Math.abs(z - obstacle.z) < obstacle.depth / 2 + .26)
+    }
+
+    function followCompanion(elapsed) {
+      const pose = world.getCompanionPose()
+      const viewYaw = pose.yaw - Math.PI + cameraYawOffset
+      let followDistance = 3.25
+      while (followDistance > 1.65 && !canPlaceCamera(
+        pose.x + Math.sin(viewYaw) * followDistance * Math.cos(cameraPitchOffset),
+        pose.z + Math.cos(viewYaw) * followDistance * Math.cos(cameraPitchOffset),
+      )) followDistance -= .4
+      const horizontalDistance = followDistance * Math.cos(cameraPitchOffset)
+      const cameraTarget = new Vector3(pose.x + Math.sin(viewYaw) * horizontalDistance,
+        pose.y + 2.45 + Math.sin(cameraPitchOffset) * followDistance,
+        pose.z + Math.cos(viewYaw) * horizontalDistance)
+      camera.position.lerp(cameraTarget, Math.min(1, elapsed * 8))
+      camera.lookAt(
+        pose.x - Math.sin(viewYaw) * 1.35,
+        pose.y + 1.05 + Math.sin(cameraPitchOffset) * 1.4,
+        pose.z - Math.cos(viewYaw) * 1.35,
+      )
     }
 
     function resetInput() {
@@ -173,6 +196,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       touchKeys.clear()
       drag = null
     }
+    dialog.addEventListener('close', resetInput, listen)
+    dialog.addEventListener('cancel', resetInput, listen)
 
     status.textContent = 'WASD·방향키로 걷거나 화면 속 나무·벤치·물결을 눌러 보세요.'
     for (const button of styleButtons) {
@@ -196,6 +221,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     finish.addEventListener('click', () => dialog.close(), listen)
     dialog.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return
       if (movementKeys.has(event.code)) event.preventDefault()
       if (movementKeys.has(event.code)) keys.add(event.code)
     }, listen)
@@ -229,9 +255,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     }, listen)
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId) return
-      camera.rotation.y -= (event.clientX - drag.x) * .005
-      const pitch = camera.rotation.x - (event.clientY - drag.y) * .005
-      camera.rotation.x = Math.max(-1.1, Math.min(1.1, pitch))
+      cameraYawOffset -= (event.clientX - drag.x) * .005
+      cameraPitchOffset = Math.max(-.28, Math.min(.35, cameraPitchOffset + (event.clientY - drag.y) * .003))
       drag.x = event.clientX
       drag.y = event.clientY
     }, listen)
@@ -273,7 +298,6 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     renderer.setAnimationLoop(time => {
       const elapsed = lastFrame === undefined ? 0 : Math.min((time - lastFrame) / 1000, .05)
       lastFrame = time
-      camera.rotation.y += (Number(keys.has('KeyQ')) - Number(keys.has('KeyR'))) * 1.65 * elapsed
       const forward = pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown')
       const right = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
       if (forward || right) walk(forward, right, moveSpeed * elapsed)
@@ -281,6 +305,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       world.updateLens(elapsed)
       world.updateSeeds(time)
       world.updateCompanion(elapsed)
+      followCompanion(elapsed)
 
       let nearest = null
       let distance = sceneDistance
