@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three'
 import { createPoemWorld } from './poemExplorerScenes.js'
+import { poemMetaphorHint } from './poemMetaphor.js'
 
 const pickupDistance = 1.45
 const moveSpeed = 3.6
@@ -69,7 +70,11 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       model.visible = false
       marker.visible = false
       const entry = document.createElement('li')
-      entry.textContent = `${itemLabels[kind]} · ${text}`
+      const label = document.createElement('strong')
+      label.textContent = `${itemLabels[kind]} · ${text}`
+      const hint = document.createElement('small')
+      hint.textContent = poemMetaphorHint({ id, kind, text })
+      entry.append(label, hint)
       list.append(entry)
       list.hidden = false
     }
@@ -90,7 +95,7 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       if (!nearby) return
       const { id, kind, text } = nearby
       revealItem(nearby)
-      newItems.push({ id, kind, text })
+      newItems.push({ id, kind, text, hint: poemMetaphorHint(nearby) })
       nearby = null
       pickup.disabled = true
       finish.textContent = '시상에 담고 돌아가기'
@@ -210,7 +215,7 @@ export async function openPoemExplorer(themeId, { knownIds, signal, rainy = fals
       if (nearby !== nearest) {
         nearby = nearest
         pickup.disabled = !nearby
-        status.textContent = nearby ? `${itemLabels[nearby.kind]} · ${nearby.text}` : pickupMessage()
+        status.textContent = nearby ? `${itemLabels[nearby.kind]} · ${nearby.text} — ${poemMetaphorHint(nearby)}` : pickupMessage()
       }
       renderer.render(scene, camera)
     })

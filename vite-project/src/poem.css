@@ -185,6 +185,32 @@
 .poem-diary [role="status"]:empty { margin: 0; }
 .poem-diary [data-action="poem-diary-retry"] { margin-top: 6px; }
 
+.poem-metaphor-launcher {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #dfe6d8;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f5f7ef, #fbf8ef);
+}
+.poem-metaphor-launcher-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+.poem-metaphor-launcher-heading .eyebrow { margin: 0 0 3px; color: #8a9a75; font-size: 10px; letter-spacing: .12em; }
+.poem-metaphor-launcher-heading h3 { margin: 0; color: #465b40; font: 700 18px 'Gowun Batang', serif; }
+.poem-metaphor-launcher-heading > p { max-width: 390px; margin: 0; color: #626c5c; font: 12px/1.65 'Gowun Dodum', sans-serif; }
+.poem-metaphor-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 9px; }
+.poem-metaphor-item { padding: 12px; border: 1px solid #e5e8dc; border-radius: 12px; background: #fffefa; }
+.poem-metaphor-item > strong { color: #394936; font: 700 15px 'Gowun Batang', serif; }
+.poem-metaphor-item > p, .poem-metaphor-empty { margin: 5px 0 10px; color: #73776d; font: 12px/1.6 'Gowun Dodum', sans-serif; }
+.poem-metaphor-item > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.poem-metaphor-item .button { min-height: 32px; padding: 6px 9px; font-size: 11px; }
+.poem-metaphor-notice:empty { display: none; }
+.poem-metaphor-notice { margin: 10px 0 0; color: #536c4b; font: 12px/1.6 'Gowun Dodum', sans-serif; }
+.poem-metaphor-pending { display: grid; gap: 6px; margin-bottom: 10px; color: #53664b; font: 700 12px 'Gowun Dodum', sans-serif; }
+.poem-metaphor-pending textarea { width: 100%; min-height: 72px; padding: 10px; border: 1px solid #dfe4d8; border-radius: 10px; font: 13px/1.6 'Gowun Dodum', sans-serif; }
+
+@media (max-width: 520px) {
+  .poem-metaphor-launcher-heading { flex-direction: column; }
+}
+
 @media (max-width: 520px) {
   .poem-choice-heading { flex-direction: column-reverse; gap: 4px; text-align: center; }
   .poem-choice-illustration { width: 156px; height: 96px; }

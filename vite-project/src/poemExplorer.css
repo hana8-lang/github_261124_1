@@ -125,6 +125,9 @@
   background: #f5f4ed;
   font-size: 13px;
 }
+.poem-explorer-items li { padding: 2px 0; }
+.poem-explorer-items li strong { display: block; color: #485843; }
+.poem-explorer-items li small { display: block; color: #76796e; font-size: 11px; line-height: 1.5; }
 .poem-explorer-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .poem-explorer-pad { display: none; }
 

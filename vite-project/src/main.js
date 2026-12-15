@@ -15,6 +15,7 @@ import { inspectPoemForReview } from './contentReview.js'
 import { basicPoemDirection, poemHelperName, poemNotebookFields, poemQuestionGuide, readPoemBrainstormContext } from './poemBrainstorm.js'
 import { classFeatureDefaults, watchClassFeatures } from './classFeatures.js'
 import { poemSpaceForScene, poemSpaceLabels } from './poemExplorerThemes.js'
+import { poemMetaphorHint, poemMetaphorLine, poemMetaphorNudge } from './poemMetaphor.js'
 import { poemCardIllustration } from './poemCardIllustrations.js'
 import { isOriginalPoem, poemRankBadges, rankingForPoem } from './poemRankings.js'
 import { setPoemRank, watchMyPoemRankings } from './poemRankRepository.js'
@@ -40,6 +41,7 @@ const state = {
   wageDraft: null, wageId: null, wageCreatedAt: null, wageReturnView: 'choose',
   activityDraft: null, activityId: null, activityCreatedAt: null,
   poemCards: null, poemNotebook: {}, poemBrainstorm: null, poemDraft: { title: '', body: '' }, poemRecords: [],
+  poemMetaphorItems: [], poemMetaphorPending: '', poemMetaphorNotice: '',
   poemRecordsLoading: false, poemRecordsError: '', poemRecordsLoaded: false,
   poemRanks: null, poemRanksLoading: false, poemRanksError: '', poemRankSaving: false, poemArchiveMode: 'all',
   poemArchiveNotice: '', poemArchiveError: false, editingPoem: null, poemArtwork: null, poemArtworkLoading: false, poemArtworkError: '',
@@ -394,6 +396,10 @@ async function explorePoemSpace(theme, rainy) {
     field.value += material
     setPoemFreePrompt(field.value)
     for (const { id } of items) draft.collectedIds.add(id)
+    for (const item of items) {
+      if (!state.poemMetaphorItems.some(saved => saved.id === item.id)) state.poemMetaphorItems.push(item)
+    }
+    renderPoemMetaphorLauncher()
     status.textContent = `소재 ${items.length}개를 자유 시상에 담았어요. ${poemExplorerSummary()}`
   } catch {
     if (signal.aborted) return
@@ -452,6 +458,11 @@ function renderPoemCards() {
     <section class="poem-work-card">
       <div class="poem-prompts">${cardRows}</div>
       <section id="poem-diary" class="poem-diary" aria-labelledby="poem-diary-heading"></section>
+      <section class="poem-metaphor-launcher" aria-labelledby="poem-metaphor-heading">
+        <div class="poem-metaphor-launcher-heading"><div><p class="eyebrow">METAPHOR LAUNCHER</p><h3 id="poem-metaphor-heading">비유 발사대</h3></div><p>${safe(poemMetaphorNudge(state.writerType))}</p></div>
+        <div class="poem-metaphor-items" id="poem-metaphor-items">${poemMetaphorItemsMarkup()}</div>
+        <p class="poem-metaphor-notice" role="status">${safe(state.poemMetaphorNotice)}</p>
+      </section>
       <section class="poem-explorer-entry" aria-labelledby="poem-explorer-heading">
         <div>
           <h3 id="poem-explorer-heading">공간에서 시상 찾기</h3>
@@ -474,6 +485,19 @@ function renderPoemCards() {
   app.querySelectorAll('[data-select-card]').forEach(updatePoemCard)
   if (classFeatures?.showRecentDiary) loadPoemRecords()
   renderPoemDiary()
+}
+
+function poemMetaphorItemsMarkup() {
+  const items = state.poemMetaphorItems.filter(item => item.kind === 'word')
+  if (!items.length) return '<p class="poem-metaphor-empty">3D 공간에서 시어를 모으면, 한 줄이나 책책이 질문의 시작으로 보낼 수 있어요.</p>'
+  return items.map(item => `<article class="poem-metaphor-item"><strong>${safe(item.text)}</strong><p>${safe(item.hint || poemMetaphorHint(item))}</p><div><button type="button" class="button button-secondary" data-metaphor-send="poem" data-metaphor-id="${safe(item.id)}">시 쓰기로 보내기</button><button type="button" class="button button-secondary" data-metaphor-send="bookbook" data-metaphor-id="${safe(item.id)}">책책이 질문 초안</button></div></article>`).join('')
+}
+
+function renderPoemMetaphorLauncher() {
+  const list = app.querySelector('#poem-metaphor-items')
+  if (list) list.innerHTML = poemMetaphorItemsMarkup()
+  const notice = app.querySelector('.poem-metaphor-notice')
+  if (notice) notice.textContent = state.poemMetaphorNotice
 }
 
 function rememberPoemNotebook() {
@@ -689,9 +713,9 @@ function poemWritingMessages() {
 function poemHelperMarkup() {
   const messages = state.key ? poemWritingMessages().map(message => poemHelperMessage(message)).join('') : ''
   const typing = state.key && state.busy ? poemHelperMessage({ role: 'assistant', text: '생각을 모으고 있어요…' }, true) : ''
-  const chat = state.key ? `<div class="chat-stream" id="poem-helper-stream" aria-live="polite">${messages}${typing}</div><form id="poem-helper-form" class="chat-composer"><textarea name="message" rows="2" placeholder="떠오른 시상이나 표현을 함께 살펴봐요." ${state.busy ? 'disabled' : ''}></textarea><button class="button button-secondary" type="submit" ${state.busy ? 'disabled' : ''}>보내기</button></form>`
-    : `<div class="poem-ai-key"><input id="poem-api-key" type="password" autocomplete="off" placeholder="선택 사항 · OpenAI API 키" value="${safe(state.poemApiKeyDraft)}"><button class="button button-secondary" type="button" data-action="poem-ai-connect" ${state.busy ? 'disabled' : ''}>${poemHelperName} 연결</button></div><p class="small-note">키를 입력하지 않아도 시상 카드, 수첩, 시 쓰기와 저장은 계속할 수 있어요. 키는 저장하지 않습니다.</p>`
-  return `<details class="poem-ai-helper" ${state.poemHelperOpen ? 'open' : ''}><summary><span class="poem-helper-summary">${poemHelperAvatar('guide')}<span>${poemHelperName}에게 시 표현을 물어보기 · 선택 도우미</span></span></summary><div class="poem-ai-content">${chat}<p class="poem-error" role="status">${safe(state.poemHelperError)}</p></div></details>`
+  const chat = state.key ? `<div class="chat-stream" id="poem-helper-stream" aria-live="polite">${messages}${typing}</div><form id="poem-helper-form" class="chat-composer"><textarea name="message" rows="2" placeholder="떠오른 시상이나 표현을 함께 살펴봐요." ${state.busy ? 'disabled' : ''}>${safe(state.poemMetaphorPending)}</textarea><button class="button button-secondary" type="submit" ${state.busy ? 'disabled' : ''}>보내기</button></form>`
+    : `<label class="poem-metaphor-pending">책책이에게 보낼 질문 초안<textarea id="poem-metaphor-pending" rows="2" placeholder="시어를 고르면 질문 초안이 여기에 와요.">${safe(state.poemMetaphorPending)}</textarea></label><div class="poem-ai-key"><input id="poem-api-key" type="password" autocomplete="off" placeholder="선택 사항 · OpenAI API 키" value="${safe(state.poemApiKeyDraft)}"><button class="button button-secondary" type="button" data-action="poem-ai-connect" ${state.busy ? 'disabled' : ''}>${poemHelperName} 연결</button></div><p class="small-note">초안은 이 화면에서 다듬을 수 있어요. 도우미 연결은 선택 사항이며, 키는 저장하지 않습니다.</p>`
+  return `<details class="poem-ai-helper" ${state.poemHelperOpen ? 'open' : ''}><summary><span class="poem-helper-summary">${poemHelperAvatar('guide')}<span>${poemHelperName}에게 시 표현을 물어보기 · 선택 도우미</span></span></summary><div class="poem-ai-content"><p class="poem-metaphor-notice" role="status">${safe(state.poemMetaphorNotice)}</p>${chat}<p class="poem-error" role="status">${safe(state.poemHelperError)}</p></div></details>`
 }
 
 function clearPoemArtwork() {
@@ -1098,6 +1122,9 @@ function resetActivity() {
   state.activityDraft = null
   state.submittedRecord = null
   state.poemCards = null
+  state.poemMetaphorItems = []
+  state.poemMetaphorPending = ''
+  state.poemMetaphorNotice = ''
   state.poemNotebook = {}
   state.poemBrainstorm = null
   state.poemDraft = { title: '', body: '' }
@@ -1285,6 +1312,7 @@ app.addEventListener('load', event => {
 
 app.addEventListener('input', event => {
   const target = event.target
+  if (target.id === 'poem-metaphor-pending' || target.form?.id === 'poem-helper-form') state.poemMetaphorPending = target.value
   if (target.id === 'poem-free-prompt' && state.poemCards) {
     setPoemFreePrompt(target.value)
   }
@@ -1331,6 +1359,28 @@ app.addEventListener('click', async event => {
   }
   if (!state.user) return
   if (event.target.matches('[data-writer-backdrop]')) { state.writerQuizOpen = false; render(); return }
+  const metaphorButton = event.target.closest('[data-metaphor-send]')
+  if (metaphorButton && state.view === 'poem-cards') {
+    const item = state.poemMetaphorItems.find(saved => saved.id === metaphorButton.dataset.metaphorId)
+    if (!item) return
+    const line = poemMetaphorLine(item)
+    if (metaphorButton.dataset.metaphorSend === 'poem') {
+      const current = state.poemDraft.body
+      state.poemDraft.body = current ? `${current}${current.endsWith('\n') ? '' : '\n'}${line}` : line
+      state.poemMetaphorNotice = `“${item.text}”를 시의 첫 표현으로 가져왔어요. 이어서 내 말을 적어 보세요.`
+      state.view = 'poem-write'
+      render()
+      app.querySelector('#poem-body')?.focus({ preventScroll: true })
+    } else {
+      state.poemMetaphorPending = `“${item.text}”를 보고 떠오르는 내 기억이나 기분을 묻는 질문을 만들어 줘.\n힌트: ${item.hint || poemMetaphorHint(item)}`
+      state.poemMetaphorNotice = `“${item.text}”를 책책이 질문 초안으로 보냈어요.`
+      state.poemHelperOpen = true
+      state.view = 'poem-write'
+      render()
+      app.querySelector('#poem-helper-form textarea, #poem-metaphor-pending')?.focus({ preventScroll: true })
+    }
+    return
+  }
   const categoryButton = event.target.closest('[data-category]')
   if (categoryButton) { state.category = categoryButton.dataset.category; render(); return }
   const writerAnswer = event.target.closest('[data-writer-answer]')
@@ -1678,6 +1728,9 @@ if (auth) {
     stopWageListener()
     state.session += 1
     state.user = user
+    state.poemMetaphorItems = []
+    state.poemMetaphorPending = ''
+    state.poemMetaphorNotice = ''
     state.writerType = null
     state.writerQuizOpen = false
     state.writerQuizQuestion = 0
