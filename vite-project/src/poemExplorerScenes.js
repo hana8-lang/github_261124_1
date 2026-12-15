@@ -544,15 +544,15 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   let materialTransition = null
   function styledPalette(palette) {
     if (visualStyle === 'clay') return palette
-    const pastelSky = new Color(palette.background).lerp(new Color(0xf3e8e1), .34).getHex()
+    const pastelSky = new Color(palette.background).lerp(new Color(0xffefd9), .58).getHex()
     return {
       ...palette,
       background: pastelSky,
-      fog: pastelSky,
-      ambient: 0xfff0e8,
-      ground: 0xc1c9b8,
-      light: 0xffe8d7,
-      intensity: palette.intensity + .12,
+      fog: new Color(pastelSky).lerp(new Color(0xf6e9f3), .18).getHex(),
+      ambient: 0xfff8ee,
+      ground: 0xc8b9c3,
+      light: 0xffdfbd,
+      intensity: Math.max(2.55, palette.intensity + .72),
     }
   }
   function setLens(id) {
@@ -562,6 +562,7 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
     rain?.setAfterRain(id === 'afterRain')
     lensTransition = {
       elapsed: 0,
+      duration: visualStyle === 'storybook' ? .38 : .32,
       from: { background: scene.background.clone(), fog: scene.fog.color.clone(), fogNear: scene.fog.near, fogFar: scene.fog.far, ambientSky: ambient.color.clone(), ambientGround: ambient.groundColor.clone(), light: sunlight.color.clone(), intensity: sunlight.intensity },
       to: palette,
     }
@@ -576,11 +577,11 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
       if (visualStyle === 'storybook') {
         const hsl = {}
         base.getHSL(hsl)
-        target.setHSL(hsl.h, hsl.s * .62, Math.min(.9, hsl.l + .12))
+        target.setHSL(hsl.h, Math.min(.88, hsl.s * .82 + .04), Math.min(.9, hsl.l * 1.2 + .1))
       }
       material.bumpMap = visualStyle === 'clay' ? clayTexture : null
       material.bumpScale = visualStyle === 'clay' ? .012 : 0
-      material.roughness = visualStyle === 'clay' ? .96 : .82
+      material.roughness = visualStyle === 'clay' ? .96 : .7
       material.needsUpdate = true
       return { material, from: material.color.clone(), to: target }
     })
@@ -588,7 +589,7 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   }
   function updateLens(elapsed) {
     if (lensTransition) {
-      lensTransition.elapsed = Math.min(1, lensTransition.elapsed + elapsed / .9)
+      lensTransition.elapsed = Math.min(1, lensTransition.elapsed + elapsed / lensTransition.duration)
       const progress = lensTransition.elapsed * lensTransition.elapsed * (3 - 2 * lensTransition.elapsed)
       const { from, to } = lensTransition
       scene.background.copy(from.background).lerp(new Color(to.background), progress)
@@ -603,7 +604,7 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
     }
     if (materialTransition) {
       materialTransition.elapsed = (materialTransition.elapsed || 0) + elapsed
-      const amount = Math.min(1, materialTransition.elapsed / .65)
+      const amount = Math.min(1, materialTransition.elapsed / (visualStyle === 'storybook' ? .38 : .32))
       const progress = amount * amount * (3 - 2 * amount)
       for (const { material, from, to } of materialTransition) material.color.copy(from).lerp(to, progress)
       if (progress >= 1) materialTransition = null

@@ -181,7 +181,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         for (const candidate of styleButtons) candidate.setAttribute('aria-pressed', String(candidate === button))
         dialog.dataset.visualStyle = button.dataset.style
         canvas.style.filter = button.dataset.style === 'storybook'
-          ? 'saturate(.78) contrast(.94) brightness(1.06)'
+          ? 'saturate(1.08) contrast(.97) brightness(1.1) sepia(.035)'
           : 'saturate(.96) contrast(1.01)'
       }, listen)
     }
