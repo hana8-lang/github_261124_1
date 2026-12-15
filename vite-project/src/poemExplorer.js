@@ -13,6 +13,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
   const listen = { signal: events.signal }
   const dialog = document.createElement('dialog')
   dialog.className = 'poem-explorer'
+    dialog.dataset.visualStyle = 'clay'
   dialog.setAttribute('aria-labelledby', 'poem-explorer-title')
   let renderer
   let world
@@ -30,13 +31,9 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     dialog.innerHTML = `
       <header class="poem-explorer-header">
         <div class="poem-explorer-title-wrap"><p>시인의 관찰 노트 <span>· 3D FIELD NOTES</span></p><h2 id="poem-explorer-title" tabindex="-1">${world.title} 둘러보기</h2></div>
-        <div class="poem-lens-control">
-          <button type="button" class="button button-secondary" data-lens-menu aria-expanded="false">오늘의 시적 렌즈 · 이른 아침의 고요</button>
-          <div class="poem-lens-options" hidden>
-            <button type="button" data-lens="dawn">이른 아침의 고요</button>
-            <button type="button" data-lens="sunset">노을 지는 오후</button>
-            <button type="button" data-lens="afterRain">비 온 뒤 맑음</button>
-          </div>
+        <div class="poem-style-switch" role="group" aria-label="공간 스타일">
+          <button type="button" data-style="clay" aria-pressed="true">점토 스타일</button>
+          <button type="button" data-style="storybook" aria-pressed="false">동화책 스타일</button>
         </div>
       </header>
       <p class="poem-explorer-instructions">
@@ -58,6 +55,12 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
         <h3 data-scene-seed>천천히 둘러보며 마음이 머무는 장면을 찾아보세요.</h3>
         <p data-scene-question>어떤 사물이 오늘의 마음과 닮아 있나요?</p>
         <p class="poem-scene-nudge">${poemMetaphorNudge(writerType)}</p>
+        <div class="poem-time-lenses" role="group" aria-label="시적 시간대">
+          <span>오늘의 빛</span>
+          <button type="button" data-lens="dawn" aria-pressed="true">이른 아침의 고요</button>
+          <button type="button" data-lens="sunset" aria-pressed="false">노을 지는 오후</button>
+          <button type="button" data-lens="afterRain" aria-pressed="false">비 온 뒤 맑음</button>
+        </div>
         <label>나만의 한 줄 적기<textarea data-scene-line maxlength="160" rows="2" placeholder="떠오른 한 줄을 짧게 적어 보세요."></textarea></label>
         <button type="button" class="button button-primary" data-scene-launch disabled>이 장면으로 시 짓기</button>
       </section>
@@ -70,8 +73,8 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     const sceneCard = dialog.querySelector('.poem-scene-card')
     const lineField = dialog.querySelector('[data-scene-line]')
     const launchButton = dialog.querySelector('[data-scene-launch]')
-    const lensButton = dialog.querySelector('[data-lens-menu]')
-    const lensOptions = dialog.querySelector('.poem-lens-options')
+    const styleButtons = dialog.querySelectorAll('[data-style]')
+    const lensButtons = dialog.querySelectorAll('[data-lens]')
     const canvas = renderer.domElement
     canvas.setAttribute('aria-label', `${world.title} 3D 공간`)
     viewport.append(canvas)
@@ -140,18 +143,21 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
     }
 
     status.textContent = 'WASD·방향키로 걷거나 화면 속 나무·벤치·물결을 눌러 보세요.'
-    lensButton.addEventListener('click', () => {
-      const open = lensOptions.hidden
-      lensOptions.hidden = !open
-      lensButton.setAttribute('aria-expanded', String(open))
-    }, listen)
-    for (const button of lensOptions.querySelectorAll('[data-lens]')) {
+    for (const button of styleButtons) {
+      button.addEventListener('click', () => {
+        world.setVisualStyle(button.dataset.style)
+        for (const candidate of styleButtons) candidate.setAttribute('aria-pressed', String(candidate === button))
+        dialog.dataset.visualStyle = button.dataset.style
+        canvas.style.filter = button.dataset.style === 'storybook'
+          ? 'saturate(.78) contrast(.94) brightness(1.06)'
+          : 'saturate(.96) contrast(1.01)'
+      }, listen)
+    }
+    for (const button of lensButtons) {
       button.addEventListener('click', () => {
         selectedLens = button.dataset.lens
         world.setMoodLens(selectedLens)
-        lensButton.textContent = `오늘의 시적 렌즈 · ${lensLabels[selectedLens]}`
-        lensOptions.hidden = true
-        lensButton.setAttribute('aria-expanded', 'false')
+        for (const candidate of lensButtons) candidate.setAttribute('aria-pressed', String(candidate === button))
       }, listen)
     }
     launchButton.addEventListener('click', sendSceneToPoem, listen)
@@ -241,6 +247,7 @@ export async function openPoemExplorer(themeId, { signal, rainy = false, writerT
       if (forward || right) walk(forward, right, moveSpeed * elapsed)
       rain?.update(elapsed, camera.position)
       world.updateLens(elapsed)
+      world.updateCompanion(time)
 
       let nearest = null
       let distance = sceneDistance

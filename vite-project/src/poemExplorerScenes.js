@@ -1,8 +1,9 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight,
-  DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, LineBasicMaterial, LineSegments,
-  Mesh, MeshStandardMaterial, RingGeometry, Scene, TorusGeometry,
+  BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight,
+  DynamicDrawUsage, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, RingGeometry, Scene, SphereGeometry, TorusGeometry,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { poemSpaceLabels } from './poemExplorerThemes.js'
 
 const playgroundGoal = ['playground-goal', 'word', '텅 빈 골대', 0, -6.05]
@@ -379,10 +380,9 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   scene.add(sunlight)
 
   const geometries = {
-    box: new BoxGeometry(1, 1, 1),
-    cylinder: new CylinderGeometry(.5, .5, 1, 12),
-    shade: new CylinderGeometry(.26, .5, 1, 16),
-    round: new IcosahedronGeometry(.5, 1),
+    cylinder: new CylinderGeometry(.5, .5, 1, 24),
+    shade: new CylinderGeometry(.26, .5, 1, 24),
+    round: new SphereGeometry(.5, 24, 16),
     circle: new CircleGeometry(.5, 32),
   }
   if (themeId === 'playground') {
@@ -390,12 +390,47 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
     geometries.hoop = new TorusGeometry(.5, .055, 6, 20)
   }
   const materials = new Map()
+  const customGeometries = []
+  const boxGeometryCache = new Map()
+  const clayNoiseSize = 32
+  const clayNoiseData = new Uint8Array(clayNoiseSize * clayNoiseSize * 4)
+  for (let index = 0; index < clayNoiseSize * clayNoiseSize; index += 1) {
+    const value = 214 + ((index * 37 + index * index * 13) % 19) - 9
+    clayNoiseData.set([value, value, value, 255], index * 4)
+  }
+  const clayTexture = new DataTexture(clayNoiseData, clayNoiseSize, clayNoiseSize)
+  clayTexture.wrapS = RepeatWrapping
+  clayTexture.wrapT = RepeatWrapping
+  clayTexture.repeat.set(2, 2)
+  clayTexture.needsUpdate = true
+  const shadowSize = 32
+  const shadowPixels = new Uint8Array(shadowSize * shadowSize * 4)
+  for (let y = 0; y < shadowSize; y += 1) {
+    for (let x = 0; x < shadowSize; x += 1) {
+      const distance = Math.hypot((x - 15.5) / 15.5, (y - 15.5) / 15.5)
+      const offset = (y * shadowSize + x) * 4
+      shadowPixels.set([255, 255, 255, Math.round(Math.max(0, 1 - distance) ** 2 * 150)], offset)
+    }
+  }
+  const shadowTexture = new DataTexture(shadowPixels, shadowSize, shadowSize)
+  shadowTexture.needsUpdate = true
+  const companionShadowMaterial = new MeshBasicMaterial({ color: 0x445043, map: shadowTexture, transparent: true, depthWrite: false, toneMapped: false })
   const obstacles = []
   function shape(name, x, y, z, width, height, depth, color, parent = scene) {
-    if (!materials.has(color)) materials.set(color, new MeshStandardMaterial({ color, roughness: .85 }))
-    const mesh = new Mesh(geometries[name], materials.get(color))
+    if (!materials.has(color)) materials.set(color, new MeshStandardMaterial({ color, roughness: .96, metalness: 0, bumpMap: clayTexture, bumpScale: .012 }))
+    let geometry = geometries[name]
+    if (name === 'box') {
+      const key = `${width}:${height}:${depth}`
+      geometry = boxGeometryCache.get(key)
+      if (!geometry) {
+        geometry = new RoundedBoxGeometry(width, height, depth, 3, Math.min(.075, Math.min(width, height, depth) * .22))
+        boxGeometryCache.set(key, geometry)
+        customGeometries.push(geometry)
+      }
+    }
+    const mesh = new Mesh(geometry, materials.get(color))
     mesh.position.set(x, y, z)
-    mesh.scale.set(width, height, depth)
+    if (name !== 'box') mesh.scale.set(width, height, depth)
     parent.add(mesh)
     return mesh
   }
@@ -421,17 +456,80 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
   theme.build({ box, shape, group, ellipse, ring, obstacle }, hasRain)
   const rain = hasRain ? createRain(scene) : null
   const items = (hasRain ? theme.rainItems : theme.items).map(([id, kind, text, x, z]) => ({ id, kind, text, x, z }))
+  const companion = group(0, 0, theme.start.z - 3.1)
+  const companionShadow = new Mesh(geometries.circle, companionShadowMaterial)
+  companionShadow.rotation.x = -Math.PI / 2
+  companionShadow.scale.set(1.25, .62, 1)
+  companionShadow.position.y = .012
+  scene.add(companionShadow)
+  shape('box', 0, .68, 0, .78, .86, .25, 0x70866b, companion)
+  shape('box', 0, .7, .145, .59, .66, .045, 0xf4ead4, companion)
+  shape('box', -.355, .68, .16, .07, .77, .07, 0x8da17c, companion)
+  shape('round', -.13, .78, .19, .075, .095, .05, 0x35423a, companion)
+  shape('round', .13, .78, .19, .075, .095, .05, 0x35423a, companion)
+  shape('round', -.23, .61, .19, .075, .045, .035, 0xd89f84, companion)
+  shape('round', .23, .61, .19, .075, .045, .035, 0xd89f84, companion)
+  const leftFoot = shape('cylinder', -.18, .13, 0, .14, .28, .14, 0x56684f, companion)
+  const rightFoot = shape('cylinder', .18, .13, 0, .14, .28, .14, 0x56684f, companion)
+  const leftArm = shape('cylinder', -.48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
+  const rightArm = shape('cylinder', .48, .5, 0, .12, .32, .12, 0xc8a47d, companion)
+  const companionRoute = themeId === 'library'
+    ? [[0, theme.start.z - 3.1], [0, theme.start.z - 2.0], [0, 2.1], [0, -3.1], [0, 2.1]]
+    : themeId === 'park'
+      ? [[0, 7.2], [0, 8.2], [0, 1.5], [0, -4.1], [0, 1.5]]
+      : themeId === 'playground'
+        ? [[0, 7.3], [0, 8.2], [0, 1.6], [0, -4.3], [0, 1.6]]
+        : [[0, 5.5], [0, 6.3], [0, 1.4], [0, -2.4], [0, 1.4]]
+  const routeSegments = companionRoute.map((point, index) => {
+    const next = companionRoute[(index + 1) % companionRoute.length]
+    return { from: point, to: next, length: Math.hypot(next[0] - point[0], next[1] - point[1]) }
+  })
+  const routeLength = routeSegments.reduce((sum, segment) => sum + segment.length, 0)
+  function updateCompanion(time) {
+    let distance = time / 1000 * .52 % routeLength
+    let segment = routeSegments[0]
+    for (const candidate of routeSegments) {
+      if (distance <= candidate.length) { segment = candidate; break }
+      distance -= candidate.length
+    }
+    const ratio = segment.length ? distance / segment.length : 0
+    const dx = segment.to[0] - segment.from[0]
+    const dz = segment.to[1] - segment.from[1]
+    companion.position.set(segment.from[0] + dx * ratio, .035 + .025 * Math.sin(time * .008), segment.from[1] + dz * ratio)
+    companionShadow.position.x = companion.position.x
+    companionShadow.position.z = companion.position.z
+    companion.rotation.y = Math.atan2(dx, dz)
+    leftFoot.rotation.z = Math.sin(time * .008) * .16
+    rightFoot.rotation.z = -leftFoot.rotation.z
+    leftArm.rotation.z = -rightFoot.rotation.z * .65
+    rightArm.rotation.z = -leftFoot.rotation.z * .65
+  }
   const lensPalettes = {
     dawn: { background: 0xd8e4df, fog: 0xd8e4df, near: 13, far: 35, ambient: 0xeff4e8, ground: 0x9bab96, light: 0xffefd3, intensity: 1.55 },
     sunset: { background: 0xe9c9aa, fog: 0xe9c9aa, near: 10, far: 31, ambient: 0xffe1c1, ground: 0xb28d70, light: 0xffbd82, intensity: 2.0 },
     afterRain: { background: 0xc9e2e0, fog: 0xc9e2e0, near: 16, far: 40, ambient: 0xe2f2e7, ground: 0x88aa9e, light: 0xfff4d9, intensity: 2.15 },
   }
   let currentLens = 'dawn'
+  let visualStyle = 'clay'
   let lensTransition = null
+  let materialTransition = null
+  function styledPalette(palette) {
+    if (visualStyle === 'clay') return palette
+    const pastelSky = new Color(palette.background).lerp(new Color(0xf3e8e1), .34).getHex()
+    return {
+      ...palette,
+      background: pastelSky,
+      fog: pastelSky,
+      ambient: 0xfff0e8,
+      ground: 0xc1c9b8,
+      light: 0xffe8d7,
+      intensity: palette.intensity + .12,
+    }
+  }
   function setLens(id) {
     if (!lensPalettes[id]) return
     currentLens = id
-    const palette = lensPalettes[id]
+    const palette = styledPalette(lensPalettes[id])
     rain?.setAfterRain(id === 'afterRain')
     lensTransition = {
       elapsed: 0,
@@ -439,31 +537,63 @@ export function createPoemWorld(themeId, { rainy = false } = {}) {
       to: palette,
     }
   }
+  function setVisualStyle(id) {
+    if (!['clay', 'storybook'].includes(id) || id === visualStyle) return
+    visualStyle = id
+    materialTransition = [...materials.values()].map(material => {
+      if (!material.userData.baseColor) material.userData.baseColor = material.color.clone()
+      const base = material.userData.baseColor
+      const target = base.clone()
+      if (visualStyle === 'storybook') {
+        const hsl = {}
+        base.getHSL(hsl)
+        target.setHSL(hsl.h, hsl.s * .62, Math.min(.9, hsl.l + .12))
+      }
+      material.bumpMap = visualStyle === 'clay' ? clayTexture : null
+      material.bumpScale = visualStyle === 'clay' ? .012 : 0
+      material.roughness = visualStyle === 'clay' ? .96 : .82
+      material.needsUpdate = true
+      return { material, from: material.color.clone(), to: target }
+    })
+    setLens(currentLens)
+  }
   function updateLens(elapsed) {
-    if (!lensTransition) return
-    lensTransition.elapsed = Math.min(1, lensTransition.elapsed + elapsed / .9)
-    const progress = lensTransition.elapsed * lensTransition.elapsed * (3 - 2 * lensTransition.elapsed)
-    const { from, to } = lensTransition
-    scene.background.copy(from.background).lerp(new Color(to.background), progress)
-    scene.fog.color.copy(from.fog).lerp(new Color(to.fog), progress)
-    scene.fog.near = from.fogNear + (to.near - from.fogNear) * progress
-    scene.fog.far = from.fogFar + (to.far - from.fogFar) * progress
-    ambient.color.copy(from.ambientSky).lerp(new Color(to.ambient), progress)
-    ambient.groundColor.copy(from.ambientGround).lerp(new Color(to.ground), progress)
-    sunlight.color.copy(from.light).lerp(new Color(to.light), progress)
-    sunlight.intensity = from.intensity + (to.intensity - from.intensity) * progress
-    if (progress >= 1) lensTransition = null
+    if (lensTransition) {
+      lensTransition.elapsed = Math.min(1, lensTransition.elapsed + elapsed / .9)
+      const progress = lensTransition.elapsed * lensTransition.elapsed * (3 - 2 * lensTransition.elapsed)
+      const { from, to } = lensTransition
+      scene.background.copy(from.background).lerp(new Color(to.background), progress)
+      scene.fog.color.copy(from.fog).lerp(new Color(to.fog), progress)
+      scene.fog.near = from.fogNear + (to.near - from.fogNear) * progress
+      scene.fog.far = from.fogFar + (to.far - from.fogFar) * progress
+      ambient.color.copy(from.ambientSky).lerp(new Color(to.ambient), progress)
+      ambient.groundColor.copy(from.ambientGround).lerp(new Color(to.ground), progress)
+      sunlight.color.copy(from.light).lerp(new Color(to.light), progress)
+      sunlight.intensity = from.intensity + (to.intensity - from.intensity) * progress
+      if (progress >= 1) lensTransition = null
+    }
+    if (materialTransition) {
+      materialTransition.elapsed = (materialTransition.elapsed || 0) + elapsed
+      const amount = Math.min(1, materialTransition.elapsed / .65)
+      const progress = amount * amount * (3 - 2 * amount)
+      for (const { material, from, to } of materialTransition) material.color.copy(from).lerp(to, progress)
+      if (progress >= 1) materialTransition = null
+    }
   }
   const setMoodLens = id => setLens(id)
   setLens(currentLens)
 
   return {
     title: hasRain ? '비 오는 운동장' : poemSpaceLabels[themeId],
-    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens,
+    scene, start: theme.start, bounds: theme.bounds, obstacles, items, rain, updateLens, setMoodLens, setVisualStyle, updateCompanion,
     dispose() {
       rain?.dispose()
       for (const geometry of Object.values(geometries)) geometry.dispose()
+      for (const geometry of customGeometries) geometry.dispose()
       for (const material of materials.values()) material.dispose()
+      companionShadowMaterial.dispose()
+      clayTexture.dispose()
+      shadowTexture.dispose()
       scene.clear()
     },
   }
